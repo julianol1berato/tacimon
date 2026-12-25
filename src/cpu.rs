@@ -1,5 +1,5 @@
 //! Processador em detalhe: núcleos, clock, carga, PSI, throttling e processos.
-use crate::formato::psi;
+use crate::formato::{Nivel, nivel, psi};
 use std::{collections::HashMap, fs, time::Instant};
 
 #[derive(Debug, Clone, Default)]
@@ -15,6 +15,19 @@ pub struct Cpu {
     pub throttling: Option<u64>,
     /// (nome, % de um núcleo). Só com o painel aberto.
     pub processos: Vec<(String, f64)>,
+}
+
+impl Cpu {
+    /// Com CPU sobrando, a fila é de quem está preso a poucos núcleos, como um
+    /// build em contêiner: não passa de laranja.
+    pub fn nivel_psi(&self) -> Nivel {
+        let n = nivel(self.psi, 10.0, 40.0);
+        if self.uso < 80.0 {
+            n.min(Nivel::Quente)
+        } else {
+            n
+        }
+    }
 }
 
 #[derive(Default)]
@@ -159,6 +172,23 @@ mod testes {
             tempos("cpu  10 0 5 80 5 0 0 0 7 0\ncpu0 1 0 0 9 0 0 0 0 0 0\nintr 5\n"),
             [(100, 85), (10, 9)]
         );
+    }
+    #[test]
+    fn psi_so_fica_vermelho_com_a_cpu_cheia() {
+        let n = |uso, psi| {
+            Cpu {
+                uso,
+                psi,
+                ..Default::default()
+            }
+            .nivel_psi()
+        };
+        assert_eq!(n(28.0, Some(71.0)), Nivel::Quente);
+        assert_eq!(n(79.9, Some(71.0)), Nivel::Quente);
+        assert_eq!(n(80.0, Some(71.0)), Nivel::Critico);
+        assert_eq!(n(100.0, Some(39.9)), Nivel::Quente);
+        assert_eq!(n(100.0, Some(9.9)), Nivel::Normal);
+        assert_eq!(n(100.0, None), Nivel::Normal);
     }
     #[test]
     fn processo_com_parenteses_no_nome() {

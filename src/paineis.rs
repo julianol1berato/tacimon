@@ -92,7 +92,7 @@ impl Cpu {
         clock.set_text(&ghz(c.clock));
         por_dica(clock, &format!("Máximo: {}", ghz(c.clock_max)));
         psi.set_text(&traco(c.psi.map(|p| format!("{}%", decimal(p)))));
-        pintar(psi, nivel(c.psi, 10.0, 40.0));
+        pintar(psi, c.nivel_psi());
         termico.set_text(&traco(c.throttling.map(|t| t.to_string())));
         pintar(
             termico,
