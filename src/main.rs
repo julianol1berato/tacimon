@@ -75,7 +75,8 @@ fn main() -> glib::ExitCode {
     app.connect_activate(move |app| {
         // Segunda execução (menu de aplicativos): traz o widget que já está aberto.
         if let Some(ui) = &*aberto.borrow() {
-            let frente = ui.janela.is_visible() && ui.e.borrow().frente;
+            let frente = ui.janela.is_visible()
+                && (ui.e.borrow().frente || ui.cfg.borrow().sempre_na_frente);
             if !frente {
                 ui.agir(bandeja::Acao::Alternar);
                 ui.atualizar_alerta();

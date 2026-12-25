@@ -12,6 +12,7 @@ pub struct Config {
     pub intervalo_segundos: u64,
     pub adiar_minutos: u64,
     pub disco: String,
+    pub sempre_na_frente: bool,
     pub notificar: bool,
     pub cpu_laranja: f64,
     pub cpu_vermelho: f64,
@@ -32,6 +33,7 @@ impl Default for Config {
             intervalo_segundos: 2,
             adiar_minutos: 60,
             disco: "/".into(),
+            sempre_na_frente: false,
             notificar: true,
             cpu_laranja: 75.0,
             cpu_vermelho: 98.0,
@@ -62,6 +64,8 @@ monitor = {}
 # Sem posição definida, encosta neste lado: "direita" ou "esquerda".
 lado = {}
 margem = {}
+# Acima das outras janelas o tempo todo. false = só durante um aviso.
+sempre_na_frente = {}
 
 intervalo_segundos = {}
 adiar_minutos = {}
@@ -84,6 +88,7 @@ limite_memoria = {:?}
             aspas(&self.monitor),
             aspas(&self.lado),
             self.margem,
+            self.sempre_na_frente,
             self.intervalo_segundos,
             self.adiar_minutos,
             aspas(&self.disco),
@@ -181,6 +186,7 @@ mod testes {
         c.posicao = Some([-3, 40]);
         c.monitor = "a\"b".into();
         c.gpu_laranja = 71.0;
+        c.sempre_na_frente = true;
         assert_eq!(toml::from_str::<Config>(&c.texto()).unwrap(), c);
     }
     #[test]

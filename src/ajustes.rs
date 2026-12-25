@@ -69,6 +69,8 @@ pub fn abrir(app: &Rc<App>) {
         avisos.attach(&campos[i + 4], 1, i as i32, 1, 1);
     }
 
+    let na_frente = gtk::CheckButton::with_label("Sempre na frente das outras janelas");
+    na_frente.set_active(c.sempre_na_frente);
     let notificar = gtk::CheckButton::with_label("Notificações do sistema");
     notificar.set_active(c.notificar);
     let sessao = gtk::CheckButton::with_label("Abrir ao entrar na sessão");
@@ -107,6 +109,7 @@ pub fn abrir(app: &Rc<App>) {
             avisos.upcast_ref(),
             texto("titulo", "Posição").upcast_ref(),
             canto.upcast_ref(),
+            na_frente.upcast_ref(),
             notificar.upcast_ref(),
             sessao.upcast_ref(),
             erro.upcast_ref(),
@@ -197,6 +200,7 @@ pub fn abrir(app: &Rc<App>) {
         if n.cpu_laranja >= n.cpu_vermelho || n.gpu_laranja >= n.gpu_vermelho {
             return;
         }
+        n.sempre_na_frente = na_frente.is_active();
         n.notificar = notificar.is_active();
         if voltar.get() {
             (n.posicao, n.monitor) = (None, String::new());

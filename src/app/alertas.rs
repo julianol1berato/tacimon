@@ -155,7 +155,7 @@ impl App {
             && matches!(self.canais.aberto.ver(), Painel::Disco | Painel::Docker);
         self.alerta.set_visible(e.visivel.is_some() && !repetido);
         // Com alerta, passa à frente das outras janelas; sem alerta, volta para o fundo.
-        let acima = e.visivel.is_some() || e.frente;
+        let acima = e.visivel.is_some() || e.frente || self.cfg.borrow().sempre_na_frente;
         if acima != e.acima
             && let Some((x, id)) = &e.x
         {
@@ -169,9 +169,23 @@ impl App {
     pub fn agir(self: &Rc<Self>, a: bandeja::Acao) {
         match a {
             bandeja::Acao::Alternar => {
-                let frente = !(self.janela.is_visible() && self.e.borrow().frente);
+                let visivel = self.janela.is_visible();
+                if self.cfg.borrow().sempre_na_frente {
+                    // Já está na frente: o clique só pode ocultar ou mostrar.
+                    self.janela.set_visible(!visivel);
+                    return;
+                }
+                let frente = !(visivel && self.e.borrow().frente);
                 self.e.borrow_mut().frente = frente;
                 self.janela.set_visible(true);
+            }
+            bandeja::Acao::Sempre => {
+                let mut c = self.cfg.borrow().clone();
+                c.sempre_na_frente = !c.sempre_na_frente;
+                self.e.borrow_mut().frente = false;
+                if let Err(e) = self.aplicar(c) {
+                    eprintln!("vigia: não consegui salvar: {e}");
+                }
             }
             bandeja::Acao::Ocultar => {
                 self.e.borrow_mut().frente = false;
@@ -216,6 +230,7 @@ impl App {
             nivel: n,
             resumo,
             frente: e.frente,
+            sempre: c.sempre_na_frente,
             oculto,
         };
         if let Some(b) = &mut e.bandeja {

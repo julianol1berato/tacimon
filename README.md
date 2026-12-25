@@ -15,6 +15,7 @@ The interface is in Brazilian Portuguese.
 - Containers with CPU and memory against their limit, and which one was OOM killed
 - History from 1 hour to 7 days, kept in `~/.local/state/vigia/historico.tsv`
 - Docker cleanup that always asks first and never touches containers, volumes or named images
+- Optional always-on-top mode, from the tray menu or the settings
 - Desktop notifications for full disk, a disk about to fill, OOM kills, memory and critical temperature
 
 <p><img src="dados/capturas/widget.png" width="300" alt="Widget"> <img src="dados/capturas/disco.png" width="300" alt="Disk panel"> <img src="dados/capturas/docker.png" width="300" alt="Docker panel"> <img src="dados/capturas/nucleos.png" width="300" alt="CPU panel with 40 threads"></p>

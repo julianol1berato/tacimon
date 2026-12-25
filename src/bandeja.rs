@@ -4,11 +4,15 @@ use crate::{
     servicos::Msg,
 };
 use gtk::cairo;
-use ksni::{blocking::TrayMethods, menu::StandardItem};
+use ksni::{
+    blocking::TrayMethods,
+    menu::{CheckmarkItem, StandardItem},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Acao {
     Alternar,
+    Sempre,
     Ocultar,
     Ajustes,
     Sair,
@@ -19,6 +23,7 @@ pub struct Estado {
     pub nivel: Nivel,
     pub resumo: String,
     pub frente: bool,
+    pub sempre: bool,
     pub oculto: bool,
 }
 
@@ -49,6 +54,7 @@ pub fn iniciar(tx: async_channel::Sender<Msg>) -> Option<Alca> {
         nivel: Nivel::Normal,
         resumo: String::new(),
         frente: false,
+        sempre: false,
         oculto: false,
     };
     // Na abertura da sessão o painel pode ainda não existir: o ícone aparece quando ele chegar.
@@ -118,15 +124,29 @@ impl ksni::Tray for Bandeja {
             .into()
         };
         let e = &self.estado;
-        let frente = if e.frente && !e.oculto {
+        let frente = if e.sempre {
+            "Mostrar"
+        } else if e.frente && !e.oculto {
             "Mandar para o fundo"
         } else {
             "Trazer para a frente"
         };
-        let mut m = vec![item(frente, Acao::Alternar)];
+        let mut m = vec![];
+        if !e.sempre || e.oculto {
+            m.push(item(frente, Acao::Alternar));
+        }
         if !e.oculto {
             m.push(item("Ocultar", Acao::Ocultar));
         }
+        m.push(
+            CheckmarkItem {
+                label: "Sempre na frente".into(),
+                checked: e.sempre,
+                activate: Box::new(|b: &mut Self, _| b.pedir(Acao::Sempre)),
+                ..Default::default()
+            }
+            .into(),
+        );
         m.extend([
             item("Ajustes", Acao::Ajustes),
             ksni::MenuItem::Separator,

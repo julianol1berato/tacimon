@@ -14,7 +14,8 @@ Remover: `sudo apt remove vigia`. As preferências ficam em `~/.config/vigia`.
 ## Usar
 
 - Mover: arraste pelo topo, onde está escrito "Vigia". A posição fica gravada.
-- Ícone da bandeja: clique para trazer à frente ou mandar para o fundo; o menu tem Ocultar, Ajustes e Sair.
+- Ícone da bandeja: clique para trazer à frente ou mandar para o fundo; o menu tem Ocultar, Sempre na frente, Ajustes e Sair.
+- "Sempre na frente" (menu ou Ajustes) mantém o widget acima das outras janelas; o clique no ícone passa a ocultar e mostrar.
 - Detalhes: clique em Processador, Placa de vídeo, Memória, Disco ou Docker. Abre um por vez; clique na mesma linha para fechar. Tab e Enter também funcionam.
 - Nomes com sublinhado pontilhado têm explicação ao passar o mouse; os gráficos mostram hora e valor.
 - Uso por processo e contêiner em núcleos: 5,1 é o mesmo que 510%.
