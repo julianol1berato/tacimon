@@ -5,25 +5,28 @@ mod app;
 mod bandeja;
 mod componentes;
 mod config;
+mod cpu;
+mod disco;
 mod docker;
 mod formato;
 mod gpu;
+mod historia;
+mod janela_historico;
 mod memoria;
+mod paineis;
 mod sensores;
 mod servicos;
 mod x11;
 
-use app::App;
+use app::{App, Canais};
 use gtk::{glib, prelude::*};
-use servicos::{Msg, servico_docker, simular};
+use historia::Historia;
+use sensores::{Aberto, Painel};
+use servicos::{Msg, servico_conteineres, servico_docker, servico_ssds, simular};
 use std::{
     cell::RefCell,
     rc::Rc,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc,
-    },
+    sync::{Arc, mpsc},
     thread,
     time::Duration,
 };
@@ -94,27 +97,56 @@ fn main() -> glib::ExitCode {
         thread::spawn(move || servico_docker(prx, tx2, falso));
         let (disco, intervalo) = (cfg.disco.clone(), cfg.intervalo_segundos.clamp(1, 60));
         let tx3 = tx.clone();
-        let detalhar = Arc::new(AtomicBool::new(false));
-        let detalhar2 = detalhar.clone();
+        let visto = Arc::new(Aberto::default());
         let (acordar, acordado) = mpsc::channel();
+        let (acordar_docker, acordado_docker) = mpsc::channel();
+        let (ab, t) = (visto.clone(), tx.clone());
+        thread::spawn(move || servico_conteineres(acordado_docker, ab, t, falso));
+        let t = tx.clone();
+        thread::spawn(move || servico_ssds(t));
+        let ab = visto.clone();
         thread::spawn(move || {
             let mut s = sensores::Sensores::novo(&disco);
             thread::sleep(Duration::from_millis(300));
+            let mut antes = Painel::Nenhum;
             loop {
-                let mut a = s.ler(detalhar2.load(Ordering::Relaxed));
+                let painel = ab.ver();
+                let mut a = s.ler(painel);
                 simular(&mut a, &sim);
                 if tx3.send_blocking(Msg::Amostra(Box::new(a))).is_err() {
                     return;
                 }
-                // Abrir o painel de memória antecipa a próxima leitura.
+                // Abrir um painel antecipa a próxima leitura; a lista de processos precisa de duas.
+                let ms = if painel == Painel::Cpu && antes != painel {
+                    700
+                } else {
+                    intervalo * 1000
+                };
+                antes = painel;
                 if let Err(mpsc::RecvTimeoutError::Disconnected) =
-                    acordado.recv_timeout(Duration::from_secs(intervalo))
+                    acordado.recv_timeout(Duration::from_millis(ms))
                 {
                     return;
                 }
             }
         });
-        let ui = App::novo(app, cfg, ptx, detalhar, acordar);
+        let historia = if falso {
+            Historia::default()
+        } else {
+            Historia::carregar()
+        };
+        let ui = App::novo(
+            app,
+            cfg,
+            Canais {
+                pedidos: ptx,
+                tx: tx.clone(),
+                aberto: visto,
+                acordar: [acordar, acordar_docker],
+                falso,
+            },
+            historia,
+        );
         ui.e.borrow_mut().bandeja = bandeja::iniciar(tx);
         ui.janela.present();
         *aberto.borrow_mut() = Some(ui.clone());

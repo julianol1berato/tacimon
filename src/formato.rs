@@ -1,9 +1,10 @@
 //! Cores, níveis e números em texto.
 
-pub const AZUL: (f64, f64, f64) = (0.416, 0.663, 1.0);
-pub const CLARO: (f64, f64, f64) = (0.761, 0.863, 1.0);
-pub const LARANJA: (f64, f64, f64) = (1.0, 0.616, 0.302);
-pub const VERMELHO: (f64, f64, f64) = (1.0, 0.361, 0.361);
+pub type Cor = (f64, f64, f64);
+pub const AZUL: Cor = (0.416, 0.663, 1.0);
+pub const CLARO: Cor = (0.761, 0.863, 1.0);
+pub const LARANJA: Cor = (1.0, 0.616, 0.302);
+pub const VERMELHO: Cor = (1.0, 0.361, 0.361);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Nivel {
@@ -48,6 +49,33 @@ pub fn graus(t: Option<f64>) -> String {
 
 pub fn inteiro(t: Option<f64>) -> String {
     format!("{:.0}", t.unwrap_or(0.0))
+}
+
+pub fn binario(b: u64) -> String {
+    if b >= 1 << 30 {
+        format!("{} GiB", gib(b))
+    } else {
+        format!("{} MiB", b >> 20)
+    }
+}
+
+pub fn cor(n: Nivel) -> Cor {
+    match n {
+        Nivel::Normal => AZUL,
+        Nivel::Quente => LARANJA,
+        Nivel::Critico => VERMELHO,
+    }
+}
+
+pub fn decimal(v: f64) -> String {
+    format!("{v:.1}").replace('.', ",")
+}
+
+/// `some avg60` de /proc/pressure, em %.
+pub fn psi(t: &str) -> Option<f64> {
+    let l = t.lines().find(|l| l.starts_with("some"))?;
+    l.split_whitespace()
+        .find_map(|c| c.strip_prefix("avg60=")?.parse().ok())
 }
 
 #[cfg(test)]

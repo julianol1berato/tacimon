@@ -1,7 +1,7 @@
 //! Memória em detalhe: composição, PSI, swap, OOM e processos.
 use crate::{
-    componentes::{caixa, rotulo},
-    formato::{AZUL, CLARO, LARANJA, Nivel, VERMELHO, gib},
+    componentes::{caixa, com_dica, pintar, rotulo, texto},
+    formato::{CLARO, Nivel, binario, cor, decimal, psi},
 };
 use gtk::{Align, Orientation, prelude::*};
 use std::{
@@ -96,12 +96,6 @@ fn meminfo(t: &str) -> Memoria {
     }
 }
 
-fn psi(t: &str) -> Option<f64> {
-    let l = t.lines().find(|l| l.starts_with("some"))?;
-    l.split_whitespace()
-        .find_map(|c| c.strip_prefix("avg60=")?.parse().ok())
-}
-
 fn oom(t: &str) -> u64 {
     t.lines()
         .find_map(|l| l.strip_prefix("oom_kill ")?.trim().parse().ok())
@@ -136,53 +130,6 @@ fn maiores(p: impl Iterator<Item = (String, u64)>) -> Vec<(String, u64)> {
     v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     v.truncate(3);
     v
-}
-
-pub fn binario(b: u64) -> String {
-    if b >= 1 << 30 {
-        format!("{} GiB", gib(b))
-    } else {
-        format!("{} MiB", b >> 20)
-    }
-}
-
-fn cor(n: Nivel) -> (f64, f64, f64) {
-    match n {
-        Nivel::Normal => AZUL,
-        Nivel::Quente => LARANJA,
-        Nivel::Critico => VERMELHO,
-    }
-}
-
-/// Aplica a classe da cor do nível; `Normal` fica com a cor de origem.
-pub fn pintar(w: &impl IsA<gtk::Widget>, n: Nivel) {
-    for (classe, x) in [("quente", Nivel::Quente), ("critico", Nivel::Critico)] {
-        if n == x {
-            w.add_css_class(classe)
-        } else {
-            w.remove_css_class(classe)
-        }
-    }
-}
-
-fn texto(classe: &str, t: &str) -> gtk::Label {
-    let l = rotulo(classe, 0.0);
-    l.set_text(t);
-    l
-}
-
-/// Nome com um "i" que explica ao passar o mouse.
-fn com_dica(nome: &str, dica: &str) -> gtk::Box {
-    let i = texto("dica", "i");
-    i.set_xalign(0.5);
-    i.set_valign(Align::Center);
-    let b = caixa(
-        Orientation::Horizontal,
-        6,
-        &[texto("fraco", nome).upcast_ref(), i.upcast_ref()],
-    );
-    b.set_tooltip_text(Some(dica));
-    b
 }
 
 pub struct Painel {
@@ -314,6 +261,7 @@ impl Painel {
         procs.append(&cab);
         let processos = std::array::from_fn(|_| {
             let (n, v) = (rotulo("proc", 0.0), rotulo("proc", 1.0));
+            n.set_max_width_chars(1);
             n.set_hexpand(true);
             n.set_ellipsize(gtk::pango::EllipsizeMode::End);
             procs.append(&caixa(
@@ -385,10 +333,8 @@ impl Painel {
         for (l, v) in self.valores.iter().zip([m.usada(), m.cache(), m.livre]) {
             l.set_text(&binario(v));
         }
-        self.psi.set_text(
-            &m.psi
-                .map_or("–".into(), |p| format!("{p:.1}%").replace('.', ",")),
-        );
+        self.psi
+            .set_text(&m.psi.map_or("–".into(), |p| format!("{}%", decimal(p))));
         pintar(
             &self.psi,
             match m.psi.unwrap_or(0.0) {

@@ -76,6 +76,7 @@ gpu_laranja = {:?}
 gpu_vermelho = {:?}
 
 # Limites de aviso: temperatura do SSD em °C, disco e memória em % de uso.
+# A memória só muda de cor e notifica.
 limite_nvme = {:?}
 limite_disco = {:?}
 limite_memoria = {:?}

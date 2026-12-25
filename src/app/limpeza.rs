@@ -3,14 +3,14 @@ use super::*;
 
 impl App {
     pub(super) fn abrir_revisao(&self) {
-        self.abrir_memoria(false);
+        self.abrir(Painel::Nenhum);
         self.op_cache.set_active(true);
         self.op_soltas.set_active(false);
         self.resultado.set_visible(false);
         self.revisao.set_visible(true);
         self.preparar_revisao();
         self.atualizar_alerta();
-        let _ = self.pedidos.send(Pedido::Atualizar);
+        let _ = self.canais.pedidos.send(Pedido::Atualizar);
     }
 
     pub(super) fn preparar_revisao(&self) {

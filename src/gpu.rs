@@ -1,6 +1,12 @@
 //! Placa de vídeo: NVIDIA pela NVML, AMD e Intel pelo sysfs.
-use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
+use nvml_wrapper::{
+    Nvml,
+    bitmasks::device::ThrottleReasons,
+    enum_wrappers::device::{Clock, TemperatureSensor},
+    enums::device::UsedGpuMemory,
+};
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -13,6 +19,30 @@ pub struct Gpu {
     pub uso: Option<f64>,
     /// Usada e total, em bytes.
     pub mem: Option<(u64, u64)>,
+    pub detalhe: Detalhe,
+}
+
+/// Só é lido com o painel aberto. `None` quando a placa não informa.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Detalhe {
+    /// MHz
+    pub clock: Option<u32>,
+    pub clock_max: Option<u32>,
+    pub ventoinha: Option<u32>,
+    pub estado: Option<String>,
+    /// Watts
+    pub consumo: Option<f64>,
+    pub limite: Option<f64>,
+    pub limitador: Option<Limitador>,
+    pub processos: Vec<(String, u64)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Limitador {
+    Nenhum,
+    Potencia,
+    Temperatura,
+    Hardware,
 }
 
 enum Fonte {
@@ -43,10 +73,10 @@ impl Leitor {
             .or_else(|| placa(Path::new("/sys/class/drm")).map(Fonte::Sysfs));
     }
 
-    pub fn ler(&mut self) -> Option<Gpu> {
+    pub fn ler(&mut self, detalhar: bool) -> Option<Gpu> {
         let g = match self.0.as_ref()? {
-            Fonte::Nvidia(n) => nvidia(n),
-            Fonte::Sysfs(d) => sysfs(d),
+            Fonte::Nvidia(n) => nvidia(n, detalhar),
+            Fonte::Sysfs(d) => sysfs(d, detalhar),
         };
         if g.is_none() {
             self.0 = None;
@@ -55,13 +85,72 @@ impl Leitor {
     }
 }
 
-fn nvidia(n: &Nvml) -> Option<Gpu> {
+fn limitador(r: ThrottleReasons) -> Limitador {
+    use ThrottleReasons as R;
+    if r.intersects(R::SW_THERMAL_SLOWDOWN | R::HW_THERMAL_SLOWDOWN) {
+        Limitador::Temperatura
+    } else if r.intersects(R::HW_SLOWDOWN | R::HW_POWER_BRAKE_SLOWDOWN) {
+        Limitador::Hardware
+    } else if r.intersects(R::SW_POWER_CAP) {
+        Limitador::Potencia
+    } else {
+        Limitador::Nenhum
+    }
+}
+
+fn processos(d: &nvml_wrapper::Device) -> Vec<(String, u64)> {
+    let mut por_pid: HashMap<u32, u64> = HashMap::new();
+    // Um processo que desenha e calcula aparece nas duas listas, com a mesma memória.
+    for p in [
+        d.running_graphics_processes(),
+        d.running_compute_processes(),
+    ]
+    .into_iter()
+    .flatten()
+    .flatten()
+    {
+        if let UsedGpuMemory::Used(b) = p.used_gpu_memory {
+            let x = por_pid.entry(p.pid).or_default();
+            *x = b.max(*x);
+        }
+    }
+    let mut soma: HashMap<String, u64> = HashMap::new();
+    for (pid, b) in por_pid {
+        let n = texto(format!("/proc/{pid}/comm").into()).unwrap_or_else(|| pid.to_string());
+        *soma.entry(n).or_default() += b;
+    }
+    let mut v: Vec<_> = soma.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    v.truncate(4);
+    v
+}
+
+fn nvidia(n: &Nvml, detalhar: bool) -> Option<Gpu> {
     let d = n.device_by_index(0).ok()?;
     Some(Gpu {
         nome: d.name().unwrap_or_default().replace("NVIDIA GeForce ", ""),
         temp: d.temperature(TemperatureSensor::Gpu).ok()? as f64,
         uso: d.utilization_rates().ok().map(|u| u.gpu as f64),
         mem: d.memory_info().ok().map(|m| (m.used, m.total)),
+        detalhe: if detalhar {
+            Detalhe {
+                clock: d.clock_info(Clock::Graphics).ok(),
+                clock_max: d.max_clock_info(Clock::Graphics).ok(),
+                ventoinha: d.fan_speed(0).ok(),
+                estado: d
+                    .performance_state()
+                    .ok()
+                    .map(|p| p.as_c())
+                    .filter(|p| *p <= 15)
+                    .map(|p| format!("P{p}")),
+                consumo: d.power_usage().ok().map(|w| w as f64 / 1000.0),
+                limite: d.enforced_power_limit().ok().map(|w| w as f64 / 1000.0),
+                limitador: d.current_throttle_reasons().ok().map(limitador),
+                processos: processos(&d),
+            }
+        } else {
+            Detalhe::default()
+        },
     })
 }
 
@@ -104,7 +193,7 @@ fn placa(drm: &Path) -> Option<PathBuf> {
         .max_by_key(|d| numero(d.join("mem_info_vram_total")).unwrap_or(0))
 }
 
-fn sysfs(d: &Path) -> Option<Gpu> {
+fn sysfs(d: &Path, detalhar: bool) -> Option<Gpu> {
     let marca = match texto(d.join("vendor"))?.as_str() {
         "0x1002" => "AMD Radeon",
         _ => "Intel",
@@ -115,8 +204,32 @@ fn sysfs(d: &Path) -> Option<Gpu> {
             .unwrap_or_else(|| marca.into()),
         temp: temperatura(d)?,
         uso: numero(d.join("gpu_busy_percent")).map(|u| u as f64),
+        detalhe: if detalhar {
+            detalhe_sysfs(d)
+        } else {
+            Detalhe::default()
+        },
         mem: numero(d.join("mem_info_vram_used")).zip(numero(d.join("mem_info_vram_total"))),
     })
+}
+
+/// hwmon da amdgpu e da i915/xe: freq1 em Hz, potência em microwatts, pwm de 0 a 255.
+fn detalhe_sysfs(d: &Path) -> Detalhe {
+    let Some(hw) = fs::read_dir(d.join("hwmon"))
+        .ok()
+        .and_then(|mut r| r.next()?.ok())
+    else {
+        return Detalhe::default();
+    };
+    let n = |a: &str| numero(hw.path().join(a));
+    let watts = |a: &str| n(a).map(|w| w as f64 / 1e6);
+    Detalhe {
+        clock: n("freq1_input").map(|h| (h / 1_000_000) as u32),
+        ventoinha: n("pwm1").map(|p| (p * 100 / 255) as u32),
+        consumo: watts("power1_average").or_else(|| watts("power1_input")),
+        limite: watts("power1_cap"),
+        ..Default::default()
+    }
 }
 
 #[cfg(test)]
@@ -152,6 +265,9 @@ mod testes {
                         ("vendor", "0x1002"),
                         ("hwmon/hwmon4/temp1_input", "61000"),
                         ("gpu_busy_percent", "37"),
+                        ("hwmon/hwmon4/freq1_input", "2400000000"),
+                        ("hwmon/hwmon4/pwm1", "51"),
+                        ("hwmon/hwmon4/power1_average", "120000000"),
                         ("mem_info_vram_used", "1000"),
                         ("mem_info_vram_total", "8000"),
                     ],
@@ -159,7 +275,7 @@ mod testes {
                 ("card1-DP-1", &[("vendor", "0x1002")]),
             ],
         );
-        let g = sysfs(&placa(&r).unwrap()).unwrap();
+        let g = sysfs(&placa(&r).unwrap(), true).unwrap();
         fs::remove_dir_all(r).unwrap();
         assert_eq!(
             g,
@@ -167,7 +283,13 @@ mod testes {
                 nome: "AMD Radeon".into(),
                 temp: 61.0,
                 uso: Some(37.0),
-                mem: Some((1000, 8000))
+                mem: Some((1000, 8000)),
+                detalhe: Detalhe {
+                    clock: Some(2400),
+                    ventoinha: Some(20),
+                    consumo: Some(120.0),
+                    ..Default::default()
+                }
             }
         );
     }
@@ -180,11 +302,21 @@ mod testes {
                 &[("vendor", "0x8086"), ("hwmon/hwmon1/temp2_input", "52000")],
             )],
         );
-        let g = sysfs(&placa(&r).unwrap()).unwrap();
+        let g = sysfs(&placa(&r).unwrap(), true).unwrap();
         fs::remove_dir_all(r).unwrap();
         assert_eq!((g.temp, g.uso, g.mem), (52.0, None, None));
         let r = arvore("nada", &[("card0", &[("vendor", "0x8086")])]);
         assert!(placa(&r).is_none());
         fs::remove_dir_all(r).unwrap();
+    }
+    #[test]
+    fn motivo_do_limite() {
+        use ThrottleReasons as R;
+        assert_eq!(limitador(R::GPU_IDLE), Limitador::Nenhum);
+        assert_eq!(limitador(R::SW_POWER_CAP), Limitador::Potencia);
+        assert_eq!(
+            limitador(R::SW_POWER_CAP | R::HW_THERMAL_SLOWDOWN | R::HW_SLOWDOWN),
+            Limitador::Temperatura
+        );
     }
 }

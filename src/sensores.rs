@@ -1,23 +1,63 @@
 //! Leituras do sistema: /proc, /sys, statvfs e GPU.
 use crate::{
+    cpu::{self, Cpu},
+    disco::{self, Io},
     gpu::{Gpu, Leitor},
     memoria::Memoria,
 };
-use std::{ffi::CString, fs, path::PathBuf, time::Instant};
+use std::{
+    ffi::CString,
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU8, Ordering},
+    time::Instant,
+};
+
+/// Qual painel de detalhe está aberto: os outros não gastam leitura.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Painel {
+    Nenhum,
+    Cpu,
+    Gpu,
+    Memoria,
+    Disco,
+    Docker,
+}
+
+/// O painel aberto, visto pelas threads de leitura.
+#[derive(Default)]
+pub struct Aberto(AtomicU8);
+
+impl Aberto {
+    pub fn por(&self, p: Painel) {
+        self.0.store(p as u8, Ordering::Relaxed);
+    }
+    pub fn ver(&self) -> Painel {
+        use Painel::*;
+        [Nenhum, Cpu, Gpu, Memoria, Disco, Docker][self.0.load(Ordering::Relaxed) as usize]
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Amostra {
-    pub cpu_uso: f64,
+    pub cpu: Cpu,
+    pub io: Io,
     pub cpu_temp: Option<f64>,
     pub gpu: Option<Gpu>,
     pub mem: Memoria,
     pub disco_usado: u64,
     pub disco_livre: u64,
-    pub nvme: Vec<f64>,
+    /// (número de série, °C)
+    pub nvme: Vec<(String, f64)>,
     pub rede: f64,
 }
 
 impl Amostra {
+    pub fn nvme_max(&self) -> Option<f64> {
+        self.nvme.iter().map(|n| n.1).reduce(f64::max)
+    }
+
     /// Mesma conta do `df`: ignora os blocos reservados ao root.
     pub fn disco_pct(&self) -> f64 {
         pct(self.disco_usado, self.disco_usado + self.disco_livre)
@@ -34,10 +74,11 @@ fn pct(a: u64, b: u64) -> f64 {
 
 pub struct Sensores {
     disco: CString,
-    cpu_antes: (u64, u64),
+    cpu: cpu::Leitor,
+    io: disco::Leitor,
     rede_antes: Option<(String, u64, Instant)>,
     cpu_temp: Option<PathBuf>,
-    nvme: Vec<PathBuf>,
+    nvme: Vec<(String, PathBuf)>,
     gpu: Leitor,
     leituras: u64,
 }
@@ -46,7 +87,8 @@ impl Sensores {
     pub fn novo(disco: &str) -> Self {
         let mut s = Self {
             disco: CString::new(disco).unwrap_or_else(|_| c"/".into()),
-            cpu_antes: ler_cpu(),
+            cpu: cpu::Leitor::novo(),
+            io: disco::Leitor::novo(disco),
             rede_antes: None,
             cpu_temp: None,
             nvme: vec![],
@@ -73,33 +115,35 @@ impl Sensores {
                 .trim()
             {
                 "coretemp" | "k10temp" => self.cpu_temp = Some(t),
-                "nvme" => self.nvme.push(t),
+                "nvme" => {
+                    let s = fs::read_to_string(d.join("device/serial")).unwrap_or_default();
+                    self.nvme.push((s.trim().to_string(), t));
+                }
                 _ => {}
             }
         }
         self.gpu.procurar();
     }
 
-    pub fn ler(&mut self, detalhar: bool) -> Amostra {
+    pub fn ler(&mut self, aberto: Painel) -> Amostra {
         self.leituras += 1;
         if self.leituras.is_multiple_of(150) {
             self.procurar();
         }
-        let agora = ler_cpu();
-        let (dt, di) = (
-            agora.0.saturating_sub(self.cpu_antes.0),
-            agora.1.saturating_sub(self.cpu_antes.1),
-        );
-        self.cpu_antes = agora;
         let (disco_usado, disco_livre) = self.ler_disco();
         Amostra {
-            cpu_uso: pct(dt.saturating_sub(di), dt),
+            cpu: self.cpu.ler(aberto == Painel::Cpu),
+            io: self.io.ler(),
             cpu_temp: self.cpu_temp.as_ref().and_then(temperatura),
-            gpu: self.gpu.ler(),
-            mem: Memoria::ler(detalhar),
+            gpu: self.gpu.ler(aberto == Painel::Gpu),
+            mem: Memoria::ler(aberto == Painel::Memoria),
             disco_usado,
             disco_livre,
-            nvme: self.nvme.iter().filter_map(temperatura).collect(),
+            nvme: self
+                .nvme
+                .iter()
+                .filter_map(|(s, p)| Some((s.clone(), temperatura(p)?)))
+                .collect(),
             rede: self.ler_rede(),
         }
     }
@@ -176,34 +220,4 @@ pub fn modelo_cpu() -> String {
         .unwrap_or_default()
         .trim()
         .to_string()
-}
-
-fn ler_cpu() -> (u64, u64) {
-    tempos_cpu(&fs::read_to_string("/proc/stat").unwrap_or_default())
-}
-
-/// (total, ocioso). `guest` já está contado em `user`, por isso só os 8 primeiros campos.
-fn tempos_cpu(stat: &str) -> (u64, u64) {
-    let v: Vec<u64> = stat
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .split_whitespace()
-        .skip(1)
-        .take(8)
-        .filter_map(|x| x.parse().ok())
-        .collect();
-    (
-        v.iter().sum(),
-        v.get(3).unwrap_or(&0) + v.get(4).unwrap_or(&0),
-    )
-}
-
-#[cfg(test)]
-mod testes {
-    use super::*;
-    #[test]
-    fn cpu_ignora_guest() {
-        assert_eq!(tempos_cpu("cpu  10 0 5 80 5 0 0 0 7 0\ncpu0 1"), (100, 85));
-    }
 }

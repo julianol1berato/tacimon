@@ -9,7 +9,8 @@
     <p>Widget fixo na área de trabalho, com ícone ao lado do relógio.</p>
     <ul>
       <li>Temperatura e uso do processador e da placa de vídeo, com cores por limiar</li>
-      <li>Memória, rede e temperatura dos SSDs</li>
+      <li>Memória, rede, temperatura e desgaste dos SSDs</li>
+      <li>Previsão de disco cheio, contêineres ativos e histórico de 7 dias</li>
       <li>Aviso de disco cheio e limpeza do cache de build do Docker, sempre com confirmação</li>
     </ul>
   </description>
@@ -17,5 +18,5 @@
   <launchable type="desktop-id">dev.vigia.Vigia.desktop</launchable>
   <developer id="dev.vigia"><name>Vigia</name></developer>
   <content_rating type="oars-1.1"/>
-  <releases><release version="1.1.0" date="2026-12-25"/><release version="1.0.0" date="2026-12-24"/></releases>
+  <releases><release version="1.2.0" date="2026-12-25"/><release version="1.1.0" date="2026-12-25"/><release version="1.0.0" date="2026-12-24"/></releases>
 </component>

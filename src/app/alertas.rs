@@ -1,5 +1,6 @@
 //! Avisos, camada da janela e ícone da bandeja.
 use super::*;
+use crate::servicos::investigar_oom;
 
 impl App {
     pub(super) fn avaliar(&self) {
@@ -9,16 +10,15 @@ impl App {
         let mut primeiro = None;
         for (t, al) in e.alertas.iter_mut() {
             let v = match t {
-                Tipo::Nvme => a.nvme.iter().copied().reduce(f64::max),
+                Tipo::Nvme => a.nvme_max(),
                 Tipo::Disco => Some(a.disco_pct()),
-                Tipo::Memoria => Some(a.mem.pct()),
             };
             if al.avaliar(v, agora) && primeiro.is_none() {
                 primeiro = Some(*t);
             }
         }
         if primeiro == Some(Tipo::Disco) && e.visivel != primeiro {
-            let _ = self.pedidos.send(Pedido::Atualizar);
+            let _ = self.canais.pedidos.send(Pedido::Atualizar);
         }
         let novo = primeiro.is_some() && e.visivel != primeiro;
         e.visivel = primeiro;
@@ -27,31 +27,39 @@ impl App {
             // Um aviso novo aparece mesmo com o widget oculto.
             self.janela.set_visible(true);
             let (m, d) = texto(&self.e.borrow(), primeiro.expect("há um aviso"));
+            self.anotar(&m);
             self.notificar("aviso", &m, &d);
         }
         self.notificar_eventos();
     }
 
-    /// OOM kill e temperatura crítica não abrem aviso no widget, só notificam.
+    /// OOM kill, temperatura crítica e memória não abrem aviso no widget, só notificam.
     fn notificar_eventos(&self) {
         let mut avisos = vec![];
         {
             let mut e = self.e.borrow_mut();
             let agora = Instant::now();
-            let temps = [e.amostra.cpu_temp, e.amostra.gpu.as_ref().map(|g| g.temp)];
-            for (((al, antes), t), nome) in e
-                .criticas
-                .iter_mut()
-                .zip(temps)
-                .zip(["Processador", "Placa de vídeo"])
+            let mem = &e.amostra.mem;
+            let em_uso = format!("{} de {} GiB em uso", gib(mem.usada()), gib(mem.total));
+            let valores = [
+                e.amostra.cpu_temp,
+                e.amostra.gpu.as_ref().map(|g| g.temp),
+                Some(mem.pct()),
+            ];
+            for (((al, antes), v), nome) in
+                e.criticas
+                    .iter_mut()
+                    .zip(valores)
+                    .zip(["Processador", "Placa de vídeo", "Memória"])
             {
-                let ativo = al.avaliar(t, agora);
+                let ativo = al.avaliar(v, agora);
                 if ativo && !*antes {
-                    avisos.push((
-                        nome,
-                        format!("{nome} a {} °C", inteiro(t)),
-                        format!("Limite: {:.0} °C", al.limite),
-                    ));
+                    let (u, corpo) = if nome == "Memória" {
+                        ("%", em_uso.clone())
+                    } else {
+                        (" °C", format!("Limite: {:.0} °C", al.limite))
+                    };
+                    avisos.push((nome, format!("{nome} a {}{u}", inteiro(v)), corpo));
                 }
                 *antes = ativo;
             }
@@ -62,16 +70,61 @@ impl App {
                 .map(|a| oom.saturating_sub(a))
                 .filter(|n| *n > 0)
             {
-                avisos.push((
-                    "oom",
-                    "OOM kill".into(),
-                    format!("{n} processo(s) morto(s) pelo kernel, {oom} desde o boot"),
-                ));
+                let desde = e.oom_visto;
+                e.oom_visto = historia::agora() + 2;
+                investigar_oom(self.canais.tx.clone(), n, desde, e.oom_visto);
+            }
+            let (_, cheio) = e.previsao();
+            match cheio {
+                Some(s) if s < 3600 && !e.enchendo => {
+                    e.enchendo = true;
+                    avisos.push((
+                        "enchendo",
+                        format!("Disco cheio em {}", historia::prazo(s)),
+                        format!("Restam {}", bytes(e.amostra.disco_livre)),
+                    ));
+                }
+                Some(..7200) => {}
+                _ => e.enchendo = false,
             }
         }
         for (id, titulo, corpo) in avisos {
+            self.anotar(&titulo);
             self.notificar(id, &titulo, &corpo);
         }
+    }
+
+    fn anotar(&self, texto: &str) {
+        self.e
+            .borrow_mut()
+            .historia
+            .evento(historia::agora(), texto);
+    }
+
+    /// Sem contêiner no evento, foi um processo do sistema ou uma etapa de build.
+    pub(super) fn registrar_oom(&self, n: u64, v: Vec<(String, Option<u64>)>) {
+        let nomes: Vec<String> = v
+            .into_iter()
+            .map(|(nome, l)| match l {
+                Some(l) => format!("{nome}, limite {}", binario(l)),
+                None => nome,
+            })
+            .collect();
+        let s = if n == 1 { "" } else { "s" };
+        if nomes.is_empty() {
+            let t = format!("OOM kill: {n} processo{s} fora de contêiner");
+            self.anotar(&t);
+        }
+        for x in &nomes {
+            self.anotar(&format!("{}{x}", historia::OOM));
+        }
+        let corpo = if nomes.is_empty() {
+            format!("{n} processo{s} do sistema ou de um build")
+        } else {
+            nomes.join("\n")
+        };
+        self.notificar("oom", "OOM kill", &corpo);
+        self.mostrar_docker();
     }
 
     fn notificar(&self, id: &str, titulo: &str, corpo: &str) {
@@ -179,14 +232,7 @@ fn texto(e: &Estado, t: Tipo) -> (String, String) {
     match t {
         Tipo::Nvme => (
             "SSD muito quente".into(),
-            format!(
-                "{} °C, limite {limite:.0} °C",
-                inteiro(a.nvme.iter().copied().reduce(f64::max))
-            ),
-        ),
-        Tipo::Memoria => (
-            "Memória quase cheia".into(),
-            format!("{} de {} GiB em uso", gib(a.mem.usada()), gib(a.mem.total)),
+            format!("{} °C, limite {limite:.0} °C", inteiro(a.nvme_max())),
         ),
         Tipo::Disco => (
             format!("Restam {} no disco", bytes(a.disco_livre)),

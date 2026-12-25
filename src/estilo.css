@@ -40,3 +40,10 @@ checkbutton { color: #f0f1f3; }
 .proc { color: #f0f1f3; }
 .dica { font-size: 10px; font-weight: 600; color: #a9adb5; border: 1px solid #6b7079; border-radius: 8px;
   min-width: 14px; min-height: 14px; padding: 0; }
+.folga { padding: 24px; }
+.evento { color: #f0f1f3; }
+.ajustes .quente { color: #ff9d4d; }
+.ajustes .critico { color: #ff5c5c; }
+.detalhe .proc.quente, .detalhe .titulo.quente { color: #ff9d4d; font-weight: 600; }
+.detalhe .proc.critico, .detalhe .titulo.critico { color: #ff5c5c; font-weight: 600; }
+button:checked { background: #2b3a50; border-color: #6aa9ff; }

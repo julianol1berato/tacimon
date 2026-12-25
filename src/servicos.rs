@@ -1,10 +1,22 @@
 //! Trabalho fora da interface: Docker e simulações.
-use crate::{docker, sensores::Amostra};
-use std::{sync::mpsc, thread, time::Duration};
+use crate::{
+    disco::{self, Ssd},
+    docker::{self, Conteiner},
+    sensores::{Aberto, Amostra, Painel},
+};
+use std::{
+    sync::{Arc, mpsc},
+    thread,
+    time::Duration,
+};
 
 pub enum Msg {
     Amostra(Box<Amostra>),
     Docker(Option<docker::Uso>),
+    Conteineres(Option<Vec<Conteiner>>),
+    Ssds(Vec<Ssd>),
+    /// Quantos processos e quais contêineres (nome, limite).
+    Oom(u64, Vec<(String, Option<u64>)>),
     Limpeza(Result<u64, String>),
     Acao(crate::bandeja::Acao),
 }
@@ -22,8 +34,8 @@ pub fn simular(a: &mut Amostra, o: &str) {
             a.disco_livre = t * 9 / 100;
             a.disco_usado = t - a.disco_livre;
         }
-        "cpu" => (a.cpu_temp, a.cpu_uso) = (Some(91.0), 97.0),
-        "cpu-critica" => (a.cpu_temp, a.cpu_uso) = (Some(99.0), 100.0),
+        "cpu" => (a.cpu_temp, a.cpu.uso) = (Some(91.0), 97.0),
+        "cpu-critica" => (a.cpu_temp, a.cpu.uso) = (Some(99.0), 100.0),
         "gpu" | "gpu-critica" => {
             if let Some(g) = &mut a.gpu {
                 (g.temp, g.uso) = (if o == "gpu" { 85.0 } else { 92.0 }, Some(99.0));
@@ -50,6 +62,15 @@ pub fn servico_docker(
         cache: 612_000_000_000,
         cache_livre: 612_000_000_000,
         soltas: 9_000_000_000,
+        imagens: 212_000_000_000,
+        volumes: 31_000_000_000,
+        maiores: [
+            ("build-api:latest", 41_200_000_000),
+            ("app-web:latest", 12_400_000_000),
+            ("postgres:18", 455_000_000),
+        ]
+        .map(|(n, b)| (n.into(), b))
+        .into(),
     };
     loop {
         let uso = if simulado {
@@ -82,4 +103,71 @@ pub fn servico_docker(
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
     }
+}
+
+/// Com o painel do Docker aberto, mede a cada 2 s; fechado, só conta os ativos.
+pub fn servico_conteineres(
+    acordado: mpsc::Receiver<()>,
+    aberto: Arc<Aberto>,
+    tx: async_channel::Sender<Msg>,
+    simulado: bool,
+) {
+    let mut l = docker::Leitor::default();
+    let mut antes = false;
+    loop {
+        let detalhar = aberto.ver() == Painel::Docker;
+        let v = if simulado {
+            Some(conteineres_falsos())
+        } else {
+            l.ler(detalhar).ok()
+        };
+        if tx.send_blocking(Msg::Conteineres(v)).is_err() {
+            return;
+        }
+        // O uso de CPU precisa de duas leituras: a segunda vem logo.
+        let ms = match (detalhar, antes) {
+            (true, false) => 700,
+            (true, true) => 2000,
+            _ => 15_000,
+        };
+        antes = detalhar;
+        if let Err(mpsc::RecvTimeoutError::Disconnected) =
+            acordado.recv_timeout(Duration::from_millis(ms))
+        {
+            return;
+        }
+    }
+}
+
+fn conteineres_falsos() -> Vec<Conteiner> {
+    [
+        ("build-api", 312.0, 3900, Some(8192)),
+        ("postgres", 4.0, 1900, Some(2048)),
+        ("redis", 0.0, 42, None),
+    ]
+    .map(
+        |(n, cpu, mem, l): (&str, f64, u64, Option<u64>)| Conteiner {
+            nome: n.into(),
+            cpu: Some(cpu),
+            mem: mem << 20,
+            limite: l.map(|l| l << 20),
+        },
+    )
+    .into()
+}
+
+pub fn servico_ssds(tx: async_channel::Sender<Msg>) {
+    while tx.send_blocking(Msg::Ssds(disco::ssds())).is_ok() {
+        thread::sleep(Duration::from_secs(600));
+    }
+}
+
+/// O evento do Docker pode chegar depois do contador do kernel: espera `ate` passar.
+pub fn investigar_oom(tx: async_channel::Sender<Msg>, n: u64, desde: u64, ate: u64) {
+    thread::spawn(move || {
+        while crate::historia::agora() <= ate {
+            thread::sleep(Duration::from_millis(500));
+        }
+        let _ = tx.send_blocking(Msg::Oom(n, docker::oom(desde, ate)));
+    });
 }

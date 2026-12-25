@@ -7,10 +7,21 @@ memory, disk and Docker usage, with a tray icon next to the clock. Written in Ru
 The interface is in Brazilian Portuguese.
 
 - CPU and GPU temperature with configurable orange and red thresholds
+- Per-core CPU usage, clock, load, PSI, throttling and top processes
+- GPU VRAM per process, clock, power, and what is limiting it
 - Memory breakdown: used, reclaimable cache, free, PSI, swap, OOM kills and top processes
-- Disk usage split into system, Docker images and volumes, and build cache
+- Disk usage split into system, Docker and build cache, with a "full in ~3 h" forecast, I/O and PSI
+- SSD wear, data written and temperature through UDisks2, without root
+- Containers with CPU and memory against their limit, and which one was OOM killed
+- History from 1 hour to 7 days, kept in `~/.local/state/vigia/historico.tsv`
 - Docker cleanup that always asks first and never touches containers, volumes or named images
-- Desktop notifications for full disk, OOM kills and critical temperature
+- Desktop notifications for full disk, a disk about to fill, OOM kills, memory and critical temperature
+
+<p><img src="dados/capturas/widget.png" width="300" alt="Widget"> <img src="dados/capturas/disco.png" width="300" alt="Disk panel"> <img src="dados/capturas/docker.png" width="300" alt="Docker panel"></p>
+
+<img src="dados/capturas/historico.png" width="900" alt="History window">
+
+*Screenshots use simulated data (`--simular`).*
 
 ## Install (Debian 13 and Ubuntu 26.04, amd64)
 
