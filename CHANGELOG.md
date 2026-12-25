@@ -5,6 +5,9 @@ As versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Alterado
+- O PSI do processador só fica vermelho com o uso total em 80% ou mais. Abaixo disso, vai no máximo a laranja.
+
 ## [1.4.0] - 2026-12-25
 
 ### Adicionado
