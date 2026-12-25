@@ -1,4 +1,5 @@
 //! Leituras do sistema: /proc, /sys, statvfs e NVML.
+use crate::memoria::Memoria;
 use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
 use std::{ffi::CString, fs, path::PathBuf, time::Instant};
 
@@ -16,9 +17,7 @@ pub struct Amostra {
     pub cpu_uso: f64,
     pub cpu_temp: Option<f64>,
     pub gpu: Option<Gpu>,
-    pub mem_usada: u64,
-    pub mem_total: u64,
-    pub swap_usada: u64,
+    pub mem: Memoria,
     pub disco_usado: u64,
     pub disco_livre: u64,
     pub nvme: Vec<f64>,
@@ -26,9 +25,6 @@ pub struct Amostra {
 }
 
 impl Amostra {
-    pub fn mem_pct(&self) -> f64 {
-        pct(self.mem_usada, self.mem_total)
-    }
     /// Mesma conta do `df`: ignora os blocos reservados ao root.
     pub fn disco_pct(&self) -> f64 {
         pct(self.disco_usado, self.disco_usado + self.disco_livre)
@@ -96,7 +92,7 @@ impl Sensores {
         }
     }
 
-    pub fn ler(&mut self) -> Amostra {
+    pub fn ler(&mut self, detalhar: bool) -> Amostra {
         self.leituras += 1;
         if self.leituras.is_multiple_of(150) {
             self.procurar();
@@ -107,16 +103,12 @@ impl Sensores {
             agora.1.saturating_sub(self.cpu_antes.1),
         );
         self.cpu_antes = agora;
-        let (mem_total, mem_usada, swap_usada) =
-            memoria(&fs::read_to_string("/proc/meminfo").unwrap_or_default());
         let (disco_usado, disco_livre) = self.ler_disco();
         Amostra {
             cpu_uso: pct(dt.saturating_sub(di), dt),
             cpu_temp: self.cpu_temp.as_ref().and_then(temperatura),
             gpu: self.ler_gpu(),
-            mem_usada,
-            mem_total,
-            swap_usada,
+            mem: Memoria::ler(detalhar),
             disco_usado,
             disco_livre,
             nvme: self.nvme.iter().filter_map(temperatura).collect(),
@@ -238,39 +230,11 @@ fn tempos_cpu(stat: &str) -> (u64, u64) {
     )
 }
 
-/// (total, usada, swap usada) em bytes.
-fn memoria(t: &str) -> (u64, u64, u64) {
-    let campo = |n: &str| {
-        t.lines()
-            .find_map(|l| {
-                l.strip_prefix(n)?
-                    .strip_prefix(':')?
-                    .split_whitespace()
-                    .next()?
-                    .parse::<u64>()
-                    .ok()
-            })
-            .unwrap_or(0)
-            * 1024
-    };
-    let total = campo("MemTotal");
-    (
-        total,
-        total.saturating_sub(campo("MemAvailable")),
-        campo("SwapTotal").saturating_sub(campo("SwapFree")),
-    )
-}
-
 #[cfg(test)]
 mod testes {
     use super::*;
     #[test]
     fn cpu_ignora_guest() {
         assert_eq!(tempos_cpu("cpu  10 0 5 80 5 0 0 0 7 0\ncpu0 1"), (100, 85));
-    }
-    #[test]
-    fn memoria_usa_available() {
-        let t = "MemTotal: 100 kB\nMemFree: 5 kB\nMemAvailable: 60 kB\nSwapTotal: 10 kB\nSwapFree: 7 kB\n";
-        assert_eq!(memoria(t), (102400, 40960, 3072));
     }
 }

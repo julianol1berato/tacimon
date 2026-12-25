@@ -31,3 +31,12 @@ button.principal:hover { background: #ffb473; }
 button.discreto { border-color: transparent; background: transparent; color: #8fc0ff; padding: 2px 6px; }
 button.discreto:hover { background: #2c2e33; }
 checkbutton { color: #f0f1f3; }
+.detalhe { background: #25272b; border: 1px solid #4a4e57; border-radius: 12px; padding: 12px 14px; }
+.detalhe.quente { border-color: #ff9d4d; }
+.detalhe.critico { border-color: #ff5c5c; }
+.detalhe .manchete { font-size: 18px; font-weight: 600; color: #f0f1f3; }
+.detalhe.quente, .detalhe.critico { color: #f0f1f3; }
+.justa { padding-top: 8px; border-color: #4a4e57; }
+.proc { color: #f0f1f3; }
+.dica { font-size: 10px; font-weight: 600; color: #a9adb5; border: 1px solid #6b7079; border-radius: 8px;
+  min-width: 14px; min-height: 14px; padding: 0; }

@@ -4,6 +4,7 @@ mod alerta;
 mod bandeja;
 mod config;
 mod docker;
+mod memoria;
 mod sensores;
 mod x11;
 
@@ -15,7 +16,11 @@ use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
     rc::Rc,
-    sync::mpsc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -27,7 +32,7 @@ const CLARO: (f64, f64, f64) = (0.761, 0.863, 1.0);
 const LARANJA: (f64, f64, f64) = (1.0, 0.616, 0.302);
 const VERMELHO: (f64, f64, f64) = (1.0, 0.361, 0.361);
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Nivel {
     Normal,
     Quente,
@@ -252,6 +257,9 @@ struct App {
     cpu: Medidor,
     gpu: Medidor,
     mem: Medidor,
+    memoria: memoria::Painel,
+    detalhar: Arc<AtomicBool>,
+    acordar: mpsc::Sender<()>,
     livre: gtk::Label,
     barra: gtk::DrawingArea,
     fatias: Rc<Cell<[f64; 3]>>,
@@ -274,7 +282,13 @@ struct App {
 }
 
 impl App {
-    fn novo(app: &gtk::Application, cfg: Config, pedidos: mpsc::Sender<Pedido>) -> Rc<Self> {
+    fn novo(
+        app: &gtk::Application,
+        cfg: Config,
+        pedidos: mpsc::Sender<Pedido>,
+        detalhar: Arc<AtomicBool>,
+        acordar: mpsc::Sender<()>,
+    ) -> Rc<Self> {
         let janela = gtk::ApplicationWindow::builder()
             .application(app)
             .title("Vigia")
@@ -319,8 +333,11 @@ impl App {
         let (cpu, gpu, mem) = (
             Medidor::novo("Processador"),
             Medidor::novo("Placa de vídeo"),
-            Medidor::novo("Memória"),
+            Medidor::novo("Memória ▾"),
         );
+
+        mem.raiz.set_cursor_from_name(Some("pointer"));
+        let memoria = memoria::Painel::novo();
 
         // Alerta
         let (manchete, detalhe) = (rotulo("manchete", 0.0), rotulo("fraco", 0.0));
@@ -485,6 +502,7 @@ impl App {
                 cpu.raiz.upcast_ref(),
                 gpu.raiz.upcast_ref(),
                 mem.raiz.upcast_ref(),
+                memoria.raiz.upcast_ref(),
                 disco.upcast_ref(),
                 revisao.upcast_ref(),
                 pe.upcast_ref(),
@@ -523,6 +541,9 @@ impl App {
             cpu,
             gpu,
             mem,
+            memoria,
+            detalhar,
+            acordar,
             livre,
             barra,
             fatias,
@@ -572,6 +593,16 @@ impl App {
             }
         });
         self.mover.add_controller(g);
+        for w in [&self.mem.raiz, &self.memoria.topo] {
+            let g = gtk::GestureClick::new();
+            let s = Rc::downgrade(self);
+            g.connect_released(move |_, _, _, _| {
+                if let Some(s) = s.upgrade() {
+                    s.abrir_memoria(!s.memoria.raiz.is_visible())
+                }
+            });
+            w.add_controller(g);
+        }
         clique(&self.cancelar, |s| {
             s.revisao.set_visible(false);
             s.atualizar_alerta();
@@ -790,7 +821,7 @@ impl App {
                 &graus(Some(g.temp)),
                 &format!("{:.0}%", g.uso),
                 &format!(
-                    "{}, {} de {} GB",
+                    "{}, {} de {} GiB",
                     g.nome,
                     gib(g.mem_usada),
                     gib(g.mem_total)
@@ -798,18 +829,20 @@ impl App {
                 nivel(Some(g.temp), c.gpu_laranja, c.gpu_vermelho),
             );
         }
-        let swap = if a.swap_usada > 100 << 20 {
-            format!("swap {}", bytes(a.swap_usada))
+        let m = &a.mem;
+        let swap = if m.swap_usada > 100 << 20 {
+            format!("swap {}", memoria::binario(m.swap_usada))
         } else {
             String::new()
         };
         self.mem.mostrar(
-            a.mem_pct(),
-            &format!("{:.0}%", a.mem_pct()),
+            m.pct(),
+            &format!("{:.0}%", m.pct()),
             &swap,
-            &format!("{} de {} GB", gib(a.mem_usada), gib(a.mem_total)),
-            se(a.mem_pct() >= c.limite_memoria),
+            &format!("{} de {} GiB", gib(m.usada()), gib(m.total)),
+            m.saude().max(se(m.pct() >= c.limite_memoria)),
         );
+        self.memoria.mostrar(m);
         for (i, (_, v)) in self.rodape.iter().take(2).enumerate() {
             let t = a.nvme.get(i).copied();
             v.set_text(&graus(t));
@@ -852,7 +885,7 @@ impl App {
             let v = match t {
                 Tipo::Nvme => a.nvme.iter().copied().reduce(f64::max),
                 Tipo::Disco => Some(a.disco_pct()),
-                Tipo::Memoria => Some(a.mem_pct()),
+                Tipo::Memoria => Some(a.mem.pct()),
             };
             if al.avaliar(v, agora) && primeiro.is_none() {
                 primeiro = Some(*t);
@@ -901,6 +934,7 @@ impl App {
         let niveis = [
             nivel(a.cpu_temp, c.cpu_laranja, c.cpu_vermelho),
             nivel(gpu, c.gpu_laranja, c.gpu_vermelho),
+            a.mem.saude(),
         ];
         let n = if niveis.contains(&Nivel::Critico) {
             Nivel::Critico
@@ -946,7 +980,7 @@ impl App {
                 ),
                 Tipo::Memoria => (
                     "Memória quase cheia".into(),
-                    format!("{} de {} GB em uso", gib(a.mem_usada), gib(a.mem_total)),
+                    format!("{} de {} GiB em uso", gib(a.mem.usada()), gib(a.mem.total)),
                 ),
                 Tipo::Disco => (
                     format!("Restam {} no disco", bytes(a.disco_livre)),
@@ -976,7 +1010,26 @@ impl App {
         }
     }
 
+    fn abrir_memoria(&self, abrir: bool) {
+        if abrir && self.revisao.is_visible() {
+            // Os dois abertos não cabem na altura da tela.
+            if self.e.borrow().limpando {
+                return;
+            }
+            self.revisao.set_visible(false);
+            self.atualizar_alerta();
+        }
+        self.detalhar.store(abrir, Ordering::Relaxed);
+        self.mem.raiz.set_visible(!abrir);
+        self.memoria.raiz.set_visible(abrir);
+        if abrir {
+            self.memoria.mostrar(&self.e.borrow().amostra.mem);
+            let _ = self.acordar.send(());
+        }
+    }
+
     fn abrir_revisao(&self) {
+        self.abrir_memoria(false);
         self.op_cache.set_active(true);
         self.op_soltas.set_active(false);
         self.resultado.set_visible(false);
@@ -1058,12 +1111,12 @@ fn barra_disco(
 
 fn ajuda() -> String {
     format!(
-        "Vigia {}\nuso: vigia [--version] [--simular disco|cpu|cpu-critica|gpu|gpu-critica]",
+        "Vigia {}\nuso: vigia [--version] [--simular disco|cpu|cpu-critica|gpu|gpu-critica|memoria]",
         env!("CARGO_PKG_VERSION")
     )
 }
 
-/// `--simular disco|cpu|cpu-critica|gpu|gpu-critica`: altera as leituras para ver o alerta. Nunca toca no Docker de verdade.
+/// `--simular disco|cpu|cpu-critica|gpu|gpu-critica|memoria`: altera as leituras para ver o alerta. Nunca toca no Docker de verdade.
 fn simular(a: &mut Amostra, o: &str) {
     match o {
         "disco" => {
@@ -1077,6 +1130,13 @@ fn simular(a: &mut Amostra, o: &str) {
             if let Some(g) = &mut a.gpu {
                 (g.temp, g.uso) = (if o == "gpu" { 85.0 } else { 92.0 }, 99.0);
             }
+        }
+        "memoria" => {
+            let m = &mut a.mem;
+            m.disponivel = m.total * 7 / 100;
+            m.livre = m.total * 2 / 100;
+            m.swap_usada = m.swap_total * 2 / 3;
+            m.psi = Some(18.4);
         }
         _ => {}
     }
@@ -1132,7 +1192,7 @@ fn main() -> glib::ExitCode {
         }
         [
             "--simular",
-            o @ ("disco" | "cpu" | "cpu-critica" | "gpu" | "gpu-critica"),
+            o @ ("disco" | "cpu" | "cpu-critica" | "gpu" | "gpu-critica" | "memoria"),
         ] => o.to_string(),
         _ => {
             eprintln!("{}", ajuda());
@@ -1181,19 +1241,27 @@ fn main() -> glib::ExitCode {
         thread::spawn(move || servico_docker(prx, tx2, falso));
         let (disco, intervalo) = (cfg.disco.clone(), cfg.intervalo_segundos.clamp(1, 60));
         let tx3 = tx.clone();
+        let detalhar = Arc::new(AtomicBool::new(false));
+        let detalhar2 = detalhar.clone();
+        let (acordar, acordado) = mpsc::channel();
         thread::spawn(move || {
             let mut s = sensores::Sensores::novo(&disco);
             thread::sleep(Duration::from_millis(300));
             loop {
-                let mut a = s.ler();
+                let mut a = s.ler(detalhar2.load(Ordering::Relaxed));
                 simular(&mut a, &sim);
                 if tx3.send_blocking(Msg::Amostra(Box::new(a))).is_err() {
                     return;
                 }
-                thread::sleep(Duration::from_secs(intervalo));
+                // Abrir o painel de memória antecipa a próxima leitura.
+                if let Err(mpsc::RecvTimeoutError::Disconnected) =
+                    acordado.recv_timeout(Duration::from_secs(intervalo))
+                {
+                    return;
+                }
             }
         });
-        let ui = App::novo(app, cfg, ptx);
+        let ui = App::novo(app, cfg, ptx, detalhar, acordar);
         ui.e.borrow_mut().bandeja = bandeja::iniciar(tx);
         ui.janela.present();
         *aberto.borrow_mut() = Some(ui.clone());
