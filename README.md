@@ -1,49 +1,99 @@
-# Vigia
+<p align="center"><img src="dados/capturas/banner.png" alt="Vigia: temperatures, memory, disk and Docker, always in sight on your desktop"></p>
 
-[Português](README.pt-BR.md)
+<p align="center">
+  <a href="https://github.com/julianol1berato/vigia/actions/workflows/ci.yml"><img src="https://github.com/julianol1berato/vigia/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <br>
+  <a href="README.pt-BR.md">Português</a> ·
+  <a href="https://github.com/julianol1berato/vigia/releases/latest">Download</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-A desktop widget for Linux on X11, built for machines that run Docker builds. It shows temperatures,
-memory, disk and Docker usage, with a tray icon next to the clock. Written in Rust and GTK4.
-The interface is in Brazilian Portuguese.
+Docker builds fill disks and heat machines while you look at another window. Vigia ("lookout" in Portuguese) is a
+small desktop widget that shows what is going on, and warns you before the disk is full.
 
-- CPU and GPU temperature with configurable orange and red thresholds
-- Per-core CPU usage (bars up to 16 threads, a heat map above that), clock, load, PSI, throttling and top processes
-- GPU VRAM per process, clock, power, and what is limiting it
-- Memory breakdown: used, reclaimable cache, free, PSI, swap, OOM kills and top processes
-- Disk usage split into system, Docker and build cache, with a "full in ~3 h" forecast, I/O and PSI
-- SSD wear, data written and temperature through UDisks2, without root
-- Containers with CPU and memory against their limit, and which one was OOM killed
-- History from 1 hour to 7 days, kept in `~/.local/state/vigia/historico.tsv`
-- Docker cleanup that always asks first and never touches containers, volumes or named images
-- Optional always-on-top mode, from the tray menu or the settings
-- Desktop notifications for full disk, a disk about to fill, OOM kills, memory and critical temperature
+- **Knows when the disk will fill up.** It measures the current pace and shows "full in ~4 h", next to how much is build cache.
+- **Explains the number.** Click a row to see what is behind it: cores, processes, containers, VRAM, PSI, SSD wear.
+- **Stays quiet.** Orange and red appear only when something passes a limit that you set.
+- **Never cleans up on its own.** Docker cleanup asks first, and does not touch containers, volumes or named images.
+- **Light and local.** Idle, it used 0.2% to 1% of one core and about 100 MB on our test machine. No telemetry, no root.
 
-<p><img src="dados/capturas/widget.png" width="300" alt="Widget"> <img src="dados/capturas/disco.png" width="300" alt="Disk panel"> <img src="dados/capturas/docker.png" width="300" alt="Docker panel"> <img src="dados/capturas/nucleos.png" width="300" alt="CPU panel with 40 threads"></p>
+## A closer look
 
-<img src="dados/capturas/historico.png" width="900" alt="History window">
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="dados/capturas/widget.png" alt="Widget with a disk warning"><br><b>Disk warning</b><br>What is left, what takes the space, and a button to review the cleanup.</td>
+    <td width="33%" valign="top"><img src="dados/capturas/nucleos.png" alt="CPU panel with a heat map of 40 threads"><br><b>CPU</b><br>Bars up to 16 threads, a heat map above that. Clock, PSI, throttling, load and top processes.</td>
+    <td width="33%" valign="top"><img src="dados/capturas/memoria.png" alt="Memory panel"><br><b>Memory</b><br>Used, reclaimable cache, free, PSI, swap, OOM kills and top processes.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="dados/capturas/gpu.png" alt="GPU panel"><br><b>GPU</b><br>VRAM, clock, fan, power, and what is limiting the clock.</td>
+    <td valign="top"><img src="dados/capturas/disco.png" alt="Disk panel"><br><b>Disk</b><br>Forecast, system and Docker split, I/O, and the wear of each SSD.</td>
+    <td valign="top"><img src="dados/capturas/docker.png" alt="Docker panel"><br><b>Docker</b><br>Containers against their limits, who was OOM killed, and the largest images.</td>
+  </tr>
+</table>
 
-*Screenshots use simulated data (`--simular`).*
+<img src="dados/capturas/historico.png" alt="History window with 24 hours of CPU, GPU, memory and disk">
 
-## Install (Debian 13 and Ubuntu 26.04, amd64)
+**History**, from 1 hour to 7 days, with OOM kills marked on the timeline.
 
-    sudo apt install ./vigia_*_amd64.deb
+*The screenshots mix real readings with simulated data (`vigia --simular`).*
 
-Then open "Vigia" from the applications menu. Settings live in `~/.config/vigia/config.toml`.
+## Install
+
+For Debian 13 and Ubuntu 26.04, 64-bit PC (amd64), on an **X11** session. Download the `.deb` from the
+[latest release](https://github.com/julianol1berato/vigia/releases/latest) and run:
+
+```bash
+sudo apt install ./vigia_*_amd64.deb
+```
+
+Open "Vigia" from the applications menu. To remove it: `sudo apt remove vigia`.
+
+The interface is in Brazilian Portuguese. Wayland sessions are not supported yet.
+
+## Use
+
+| To | Do |
+|---|---|
+| Move it | Drag it by the top bar. The position is saved. |
+| See details | Click a row, or use Tab and Enter. |
+| Bring it forward or hide it | Click the tray icon, next to the clock. |
+| Keep it above other windows | Tray menu, "Sempre na frente". |
+| Change limits, notifications and startup | The settings icon at the top of the widget. |
+| Preview a warning without risk | `vigia --simular disco` |
+
+Other simulations: `cpu`, `cpu-critica`, `gpu`, `gpu-critica`, `memoria`, `nucleos-40`, `nucleos-128`.
+
+Settings live in `~/.config/vigia/config.toml`, and history in `~/.local/state/vigia/historico.tsv`.
 
 ## Hardware
 
-NVIDIA is read through NVML. AMD and Intel are read from sysfs and are covered only by tests with
-simulated files, so reports from real hardware are welcome. Intel does not report GPU usage.
+| | Source | Tested on |
+|---|---|---|
+| NVIDIA | NVML | RTX 4060 |
+| AMD and Intel GPUs | sysfs | Simulated files only |
+| SSD wear | UDisks2, without root | 2 NVMe and 1 SATA |
+| Containers | Docker socket | Docker Engine, local |
 
-## Develop
+Intel does not report GPU usage. If you have an AMD or Intel GPU, telling us
+[what works and what does not](https://github.com/julianol1berato/vigia/issues/new/choose) is a great first contribution.
 
-    docker build -t vigia-build - < Dockerfile.build   # once
-    ./c.sh test
-    ./empacotar.sh                                     # builds pacote/*.deb
+## Contribute
 
-Preview alerts without risk: `vigia --simular disco` (also `cpu`, `cpu-critica`, `gpu`,
-`gpu-critica`, `memoria`, `nucleos-40`, `nucleos-128`).
+Everything builds inside a container, so you only need Docker:
+
+```bash
+docker build -t vigia-build - < Dockerfile.build   # once
+./c.sh test
+./empacotar.sh                                     # builds pacote/*.deb
+```
+
+Pull requests are small, start from `main`, and always say whether AI was used and why. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first. If you use a coding agent, it should follow [AGENTS.md](AGENTS.md).
+
+Vigia itself is written with [Claude Code](https://claude.com/claude-code), directed and reviewed by a person.
 
 ## License
 
-MIT
+[MIT](LICENSE)
