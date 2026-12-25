@@ -19,7 +19,7 @@ const LINHAS: usize = 4;
 struct Tela {
     app: Weak<App>,
     periodo: Cell<usize>,
-    graficos: Vec<gtk::DrawingArea>,
+    graficos: Vec<Grafico>,
     maximos: Vec<(gtk::Label, gtk::Label)>,
     horas: Vec<gtk::Label>,
     eventos: Vec<gtk::Label>,
@@ -52,39 +52,30 @@ impl Tela {
             .fold(0.0, f64::max)
     }
 
-    fn cor(&self, a: &App, i: usize) -> (Nivel, Cor) {
+    fn nivel(&self, a: &App, i: usize) -> Nivel {
         let (l, v) = limites(a, i);
-        let n = nivel(Some(self.maximo(a, i)), l, v);
-        (
-            n,
-            if i == 3 && n == Nivel::Normal {
-                CLARO
-            } else {
-                cor(n)
-            },
-        )
+        nivel(Some(self.maximo(a, i)), l, v)
     }
 
-    fn desenhar(&self, i: usize, c: &gtk::cairo::Context, w: f64, h: f64) {
-        let Some(a) = self.app.upgrade() else { return };
+    fn curva(&self, a: &App, i: usize) -> Curva {
         let (ini, fim) = self.intervalo();
-        let (_, k) = self.cor(&a, i);
+        let (laranja, vermelho) = limites(a, i);
         let e = a.e.borrow();
-        let p: Vec<_> = e
-            .historia
-            .desde(ini)
-            .iter()
-            .filter(|p| p.v[i] > 0.0)
-            .map(|p| (p.t, p.v[i] as f64))
-            .collect();
-        let _ = linha_do_tempo(c, w, h, &p, (ini, fim), (0.0, 100.0), k);
-        c.set_source_rgb(VERMELHO.0, VERMELHO.1, VERMELHO.2);
-        c.set_line_width(1.5);
-        for v in e.historia.eventos.iter().filter(|v| v.t >= ini) {
-            let x = v.t.saturating_sub(ini) as f64 / (fim - ini) as f64 * w;
-            c.move_to(x, 0.0);
-            c.line_to(x, h);
-            let _ = c.stroke();
+        Curva {
+            pontos: e
+                .historia
+                .desde(ini)
+                .iter()
+                .filter(|p| p.v[i] > 0.0)
+                .map(|p| (p.t, p.v[i] as f64))
+                .collect(),
+            ini,
+            fim,
+            base: if i < 2 { 30.0 } else { 0.0 },
+            topo: 100.0,
+            laranja,
+            vermelho,
+            unidade: if i < 2 { "°" } else { "%" },
         }
     }
 
@@ -101,7 +92,7 @@ impl Tela {
             } else {
                 format!("{m:.0}%")
             });
-            pintar(v, self.cor(&a, i).0);
+            pintar(v, self.nivel(&a, i));
             s.set_text(&format!("máx. {nome}"));
         }
         let data = |t: u64, f: &str| {
@@ -134,7 +125,10 @@ impl Tela {
                 l.set_text(&format!("{}   {}", data(v.t, "%d/%m %H:%M"), v.texto));
             }
         }
-        self.graficos.iter().for_each(|g| g.queue_draw());
+        drop(e);
+        for (i, g) in self.graficos.iter().enumerate() {
+            g.mostrar(self.curva(&a, i));
+        }
     }
 }
 
@@ -169,18 +163,33 @@ pub fn abrir(app: &Rc<App>) {
         let l = texto("titulo", n);
         l.set_valign(Align::Center);
         l.set_width_request(112);
-        let g = gtk::DrawingArea::builder()
-            .content_height(70)
-            .content_width(640)
-            .hexpand(true)
-            .build();
+        let a = Rc::downgrade(app);
+        let g = Grafico::novo(72, move |c, w, h, k| {
+            let Some(a) = a.upgrade() else { return };
+            c.set_source_rgb(VERMELHO.0, VERMELHO.1, VERMELHO.2);
+            c.set_line_width(1.5);
+            for v in
+                a.e.borrow()
+                    .historia
+                    .eventos
+                    .iter()
+                    .filter(|v| v.t >= k.ini)
+            {
+                let x = k.x(v.t, w - MARGEM);
+                c.move_to(x, 0.0);
+                c.line_to(x, h);
+                let _ = c.stroke();
+            }
+        });
+        g.area.set_content_width(660);
+        g.area.set_hexpand(true);
         let (v, s) = (rotulo("valor", 1.0), rotulo("fraco", 1.0));
         let m = caixa(Orientation::Vertical, 0, &[v.upcast_ref(), s.upcast_ref()]);
         m.set_valign(Align::Center);
         m.set_width_request(84);
         let i = i as i32;
         grade.attach(&l, 0, i, 1, 1);
-        grade.attach(&g, 1, i, 1, 1);
+        grade.attach(&g.area, 1, i, 1, 1);
         grade.attach(&m, 2, i, 1, 1);
         graficos.push(g);
         maximos.push((v, s));
@@ -194,6 +203,7 @@ pub fn abrir(app: &Rc<App>) {
             l
         })
         .collect();
+    eixo.set_margin_end(MARGEM as i32);
     eixo.set_center_widget(Some(&linha));
     grade.attach(&eixo, 1, 4, 1, 1);
 
@@ -232,14 +242,6 @@ pub fn abrir(app: &Rc<App>) {
         eventos,
         secao,
     });
-    for (i, g) in tela.graficos.iter().enumerate() {
-        let t = Rc::downgrade(&tela);
-        g.set_draw_func(move |_, c, w, h| {
-            if let Some(t) = t.upgrade() {
-                t.desenhar(i, c, w as f64, h as f64)
-            }
-        });
-    }
     for (i, b) in periodos.iter().enumerate() {
         let t = Rc::downgrade(&tela);
         b.connect_toggled(move |b| {

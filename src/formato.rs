@@ -2,7 +2,10 @@
 
 pub type Cor = (f64, f64, f64);
 pub const AZUL: Cor = (0.416, 0.663, 1.0);
-pub const CLARO: Cor = (0.761, 0.863, 1.0);
+/// Partes do disco e da memória. Laranja e vermelho são só para alerta.
+pub const SISTEMA: Cor = (0.451, 0.482, 0.533);
+pub const DADOS: Cor = (0.247, 0.498, 0.839);
+pub const CACHE: Cor = (0.663, 0.804, 1.0);
 pub const LARANJA: Cor = (1.0, 0.616, 0.302);
 pub const VERMELHO: Cor = (1.0, 0.361, 0.361);
 

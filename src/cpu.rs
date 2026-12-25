@@ -9,7 +9,7 @@ pub struct Cpu {
     /// Média dos núcleos e máximo, em kHz.
     pub clock: Option<u64>,
     pub clock_max: Option<u64>,
-    pub carga: String,
+    pub carga: Vec<String>,
     pub psi: Option<f64>,
     /// Desde o boot. `None` fora da Intel.
     pub throttling: Option<u64>,
@@ -53,7 +53,9 @@ impl Leitor {
         }
         let base = "/sys/devices/system/cpu";
         let n = |p: String| arq(&p).trim().parse::<u64>().ok();
+        // Ler o clock pode acordar o núcleo: 16 espalhados bastam para a média.
         let clocks: Vec<u64> = (0..usos.len())
+            .step_by(usos.len().div_ceil(16).max(1))
             .filter_map(|i| n(format!("{base}/cpu{i}/cpufreq/scaling_cur_freq")))
             .collect();
         Cpu {
@@ -68,8 +70,7 @@ impl Leitor {
                 .take(3)
                 .filter_map(|x| x.parse().ok())
                 .map(crate::formato::decimal)
-                .collect::<Vec<_>>()
-                .join("  "),
+                .collect(),
             psi: psi(&arq("/proc/pressure/cpu")),
             throttling: n(format!(
                 "{base}/cpu0/thermal_throttle/package_throttle_count"

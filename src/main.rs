@@ -33,7 +33,7 @@ use std::{
 
 fn ajuda() -> String {
     format!(
-        "Vigia {}\nuso: vigia [--version] [--simular disco|cpu|cpu-critica|gpu|gpu-critica|memoria]",
+        "Vigia {}\nuso: vigia [--version] [--simular disco|cpu|cpu-critica|gpu|gpu-critica|memoria|nucleos-40|nucleos-128]",
         env!("CARGO_PKG_VERSION")
     )
 }
@@ -48,7 +48,8 @@ fn main() -> glib::ExitCode {
         }
         [
             "--simular",
-            o @ ("disco" | "cpu" | "cpu-critica" | "gpu" | "gpu-critica" | "memoria"),
+            o @ ("disco" | "cpu" | "cpu-critica" | "gpu" | "gpu-critica" | "memoria" | "nucleos-40"
+            | "nucleos-128"),
         ] => o.to_string(),
         _ => {
             eprintln!("{}", ajuda());

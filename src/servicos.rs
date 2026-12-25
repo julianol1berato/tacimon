@@ -41,6 +41,17 @@ pub fn simular(a: &mut Amostra, o: &str) {
                 (g.temp, g.uso) = (if o == "gpu" { 85.0 } else { 92.0 }, Some(99.0));
             }
         }
+        "nucleos-40" | "nucleos-128" => {
+            let n = if o.ends_with("40") { 40 } else { 128 };
+            a.cpu.nucleos = (0..n)
+                .map(|i| match i % 20 {
+                    17..20 => (i * 37 % 60) as f64,
+                    _ => 100.0 - (i * 29 % 23) as f64,
+                })
+                .collect();
+            a.cpu.uso = a.cpu.nucleos.iter().sum::<f64>() / n as f64;
+            a.cpu.processos = vec![("rustc".into(), n as f64 * 71.0), ("dockerd".into(), 90.0)];
+        }
         "memoria" => {
             let m = &mut a.mem;
             m.disponivel = m.total * 7 / 100;

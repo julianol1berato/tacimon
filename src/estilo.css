@@ -10,16 +10,9 @@ window.widget { background: transparent; }
 .ajustes selection { background: #6aa9ff; color: #10141a; }
 .ajustes spinbutton button { border: none; border-radius: 0; background: transparent; padding: 2px 8px; }
 .ajustes spinbutton button:hover { background: #3a3d44; }
-.cartao { background: #1c1d20; color: #f0f1f3; border-radius: 16px; padding: 12px 24px 24px;
-  font-family: "Inter", sans-serif; font-size: 14px; font-feature-settings: "tnum"; }
 .titulo { font-size: 15px; font-weight: 600; line-height: 1.4; }
-.fraco { color: #a9adb5; font-size: 13px; }
-.grande { font-size: 34px; font-weight: 600; color: #6aa9ff; }
-.medio { font-size: 22px; font-weight: 600; }
-.valor { font-size: 19px; font-weight: 600; }
 .quente { color: #ff9d4d; }
 .critico { color: #ff5c5c; }
-.secao { border-top: 1px solid #3a3d44; padding-top: 16px; }
 .alerta { background: #2a2523; border: 1px solid #ff9d4d; border-radius: 12px; padding: 16px; }
 .alerta .manchete { font-size: 20px; font-weight: 600; }
 button { background: #2c2e33; color: #f0f1f3; background-image: none; border: 1px solid #6b7079;
@@ -28,22 +21,51 @@ button:hover { background: #3a3d44; }
 button:disabled { opacity: 0.5; }
 button.principal { background: #ff9d4d; color: #1c1d20; border-color: #ff9d4d; font-weight: 600; }
 button.principal:hover { background: #ffb473; }
-button.discreto { border-color: transparent; background: transparent; color: #8fc0ff; padding: 2px 6px; }
-button.discreto:hover { background: #2c2e33; }
 checkbutton { color: #f0f1f3; }
-.detalhe { background: #25272b; border: 1px solid #4a4e57; border-radius: 12px; padding: 12px 14px; }
-.detalhe.quente { border-color: #ff9d4d; }
-.detalhe.critico { border-color: #ff5c5c; }
-.detalhe .manchete { font-size: 18px; font-weight: 600; color: #f0f1f3; }
-.detalhe.quente, .detalhe.critico { color: #f0f1f3; }
-.justa { padding-top: 8px; border-color: #4a4e57; }
 .proc { color: #f0f1f3; }
-.dica { font-size: 10px; font-weight: 600; color: #a9adb5; border: 1px solid #6b7079; border-radius: 8px;
-  min-width: 14px; min-height: 14px; padding: 0; }
 .folga { padding: 24px; }
 .evento { color: #f0f1f3; }
 .ajustes .quente { color: #ff9d4d; }
 .ajustes .critico { color: #ff5c5c; }
-.detalhe .proc.quente, .detalhe .titulo.quente { color: #ff9d4d; font-weight: 600; }
-.detalhe .proc.critico, .detalhe .titulo.critico { color: #ff5c5c; font-weight: 600; }
 button:checked { background: #2b3a50; border-color: #6aa9ff; }
+/* Folga de 12 px por fora das linhas: o destaque do mouse passa da coluna do texto. */
+.cartao { background: #1c1d20; color: #eceef1; border-radius: 14px; padding: 10px 12px 18px;
+  font-family: "Inter", sans-serif; font-size: 14px; font-feature-settings: "tnum"; }
+.cabeca { padding: 0 5px 4px 12px; }
+.fraco { color: #9aa0aa; font-size: 13px; }
+.grande { font-size: 30px; font-weight: 600; font-feature-settings: "pnum"; }
+.medio { font-size: 18px; font-weight: 600; }
+.valor { font-size: 19px; font-weight: 600; }
+.quente { color: #ff9d4d; }
+.critico { color: #ff5c5c; }
+.secao { border-top: 1px solid #2b2d33; padding-top: 16px; }
+.bloco { border-top: 1px solid #2b2d33; margin: 0 12px; padding-top: 14px; }
+.alerta { margin: 4px 12px 14px; }
+separator { background: #2b2d33; min-height: 1px; margin: 0 12px; }
+button.linha { background: none; border: none; border-radius: 10px; padding: 8px 12px; margin: 0;
+  font-weight: normal; transition: background-color 120ms; }
+button.linha:hover { background: #26282d; }
+button.linha:active { background: #2c2f35; }
+button:focus-visible { outline: 2px solid #6aa9ff; outline-offset: -2px; }
+.icone { color: #747a85; }
+button:hover .icone { color: #eceef1; }
+button.botao-icone { background: none; border: none; border-radius: 8px; padding: 0; min-width: 32px;
+  min-height: 32px; }
+button.botao-icone:hover { background: #2a2c31; }
+.detalhe { padding: 6px 12px 16px; }
+.detalhe button { background: #2a2c31; border: none; font-weight: 500; }
+.detalhe button:hover { background: #363940; }
+.proc.quente, .proc.critico { font-weight: 600; }
+.dica { border-bottom: 1px dotted #6d737d; }
+.sem-dica { border-bottom: 1px solid transparent; }
+popover.explica > contents { background: #33363d; color: #eceef1; border: none; border-radius: 8px;
+  padding: 7px 11px; box-shadow: none; font-family: "Inter", sans-serif;
+  font-size: 13px; font-weight: normal; }
+/* Fechado, a cor do mouse diz "clique aqui". Aberto, a cor é do card inteiro e fica, com ou sem
+   mouse: diz "isto é uma coisa só". No topo, que é o que fecha, o mouse acende a seta. */
+.corpo { margin: 5px 0; border-radius: 10px; transition: background-color 120ms; }
+.corpo.aberto { background: #25272c; }
+.corpo.aberto button.linha, .corpo.aberto button.linha:hover, .corpo.aberto button.linha:active {
+  background: none; }
+.corpo.aberto .detalhe button { background: #34373e; }
+.corpo.aberto .detalhe button:hover { background: #40434b; }

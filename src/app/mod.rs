@@ -84,19 +84,16 @@ pub struct App {
     pub p_gpu: paineis::PlacaDeVideo,
     pub p_disco: paineis::Disco,
     pub p_docker: paineis::Docker,
-    pub cpu: Medidor,
-    pub gpu: Medidor,
-    pub mem: Medidor,
     pub memoria: memoria::Painel,
-    pub disco: gtk::Box,
-    pub livre: gtk::Label,
+    /// Processador, placa de vídeo, memória, disco e Docker.
+    pub itens: [(Painel, Item); 5],
+    /// Os três primeiros têm gráfico da última hora.
+    pub graficos: [Grafico; 3],
     pub barra: gtk::DrawingArea,
-    pub fatias: Rc<Cell<[f64; 3]>>,
+    pub fatias: Rc<Cell<[(f64, Cor); 3]>>,
     pub previsao: gtk::Box,
     pub ritmo: gtk::Label,
     pub cheio: gtk::Label,
-    pub docker: gtk::Box,
-    pub resumo_docker: gtk::Label,
     pub rodape: [(gtk::Label, gtk::Label); 3],
     pub alerta: gtk::Box,
     pub manchete: gtk::Label,
@@ -130,15 +127,15 @@ impl App {
 
         // Alça para arrastar e botão de ajustes
         let pega = gtk::DrawingArea::builder()
-            .content_width(16)
-            .content_height(12)
+            .content_width(12)
+            .content_height(16)
             .build();
         pega.set_valign(Align::Center);
         pega.set_draw_func(|_, c, _, _| {
-            c.set_source_rgb(0.663, 0.678, 0.71);
+            c.set_source_rgb(0.427, 0.451, 0.49);
             for i in 0..6 {
-                let (x, y) = ((i % 3) as f64 * 6.0 + 2.0, (i / 3) as f64 * 6.0 + 3.0);
-                c.arc(x, y, 1.5, 0.0, std::f64::consts::TAU);
+                let (x, y) = ((i % 2) as f64 * 5.0 + 2.0, (i / 2) as f64 * 5.0 + 3.0);
+                c.arc(x, y, 1.2, 0.0, std::f64::consts::TAU);
                 let _ = c.fill();
             }
         });
@@ -152,26 +149,58 @@ impl App {
         mover.set_hexpand(true);
         mover.set_cursor_from_name(Some("grab"));
         mover.set_tooltip_text(Some("Arraste para mover"));
-        let abrir_ajustes = gtk::Button::with_label("Ajustes");
-        abrir_ajustes.add_css_class("discreto");
-        let abrir_historico = gtk::Button::with_label("Histórico");
-        abrir_historico.add_css_class("discreto");
-        abrir_historico.set_valign(Align::Center);
+        let botao = |dica: &str, i: gtk::DrawingArea| {
+            let b = gtk::Button::builder()
+                .child(&i)
+                .tooltip_text(dica)
+                .css_classes(["botao-icone"])
+                .valign(Align::Center)
+                .build();
+            b.update_property(&[gtk::accessible::Property::Label(dica)]);
+            b
+        };
+        let abrir_historico = botao(
+            "Histórico",
+            icone(18, |c| {
+                c.move_to(2.5, 15.5);
+                c.line_to(15.5, 15.5);
+                for (x, y) in [(3.0, 11.5), (6.5, 7.5), (9.5, 10.0), (15.0, 4.0)] {
+                    if x == 3.0 {
+                        c.move_to(x, y)
+                    } else {
+                        c.line_to(x, y)
+                    }
+                }
+            }),
+        );
+        let abrir_ajustes = botao(
+            "Ajustes",
+            icone(18, |c| {
+                for (a, b, y) in [
+                    (2.5, 8.5, 5.5),
+                    (13.5, 15.5, 5.5),
+                    (2.5, 4.5, 12.5),
+                    (9.5, 15.5, 12.5),
+                ] {
+                    c.move_to(a, y);
+                    c.line_to(b, y);
+                }
+                for (x, y) in [(11.0, 5.5), (7.0, 12.5)] {
+                    c.new_sub_path();
+                    c.arc(x, y, 2.0, 0.0, std::f64::consts::TAU);
+                }
+            }),
+        );
         let cabeca = caixa(
             Orientation::Horizontal,
-            8,
+            4,
             &[
                 mover.upcast_ref(),
                 abrir_historico.upcast_ref(),
                 abrir_ajustes.upcast_ref(),
             ],
         );
-        abrir_ajustes.set_valign(Align::Center);
-        let (cpu, gpu, mem) = (
-            Medidor::novo("Processador ▾"),
-            Medidor::novo("Placa de vídeo ▾"),
-            Medidor::novo("Memória ▾"),
-        );
+        cabeca.add_css_class("cabeca");
 
         let p_cpu = paineis::Cpu::novo();
         let p_gpu = paineis::PlacaDeVideo::novo();
@@ -207,18 +236,33 @@ impl App {
         alerta.add_css_class("alerta");
         alerta.set_visible(false);
 
-        // Disco
-        let titulo = rotulo("titulo", 0.0);
-        titulo.set_text("Disco ▾");
-        titulo.set_hexpand(true);
-        let livre = rotulo("medio", 1.0);
-        let topo = caixa(
-            Orientation::Horizontal,
-            8,
-            &[titulo.upcast_ref(), livre.upcast_ref()],
-        );
-        let fatias = Rc::new(Cell::new([0.0; 3]));
-        let barra = paineis::barra_disco(&fatias);
+        // Linhas
+        let itens = [
+            (
+                Painel::Cpu,
+                Item::novo("Processador", "grande", &p_cpu.raiz),
+            ),
+            (
+                Painel::Gpu,
+                Item::novo("Placa de vídeo", "grande", &p_gpu.raiz),
+            ),
+            (
+                Painel::Memoria,
+                Item::novo("Memória", "grande", &memoria.raiz),
+            ),
+            (Painel::Disco, Item::novo("Disco", "medio", &p_disco.raiz)),
+            (
+                Painel::Docker,
+                Item::novo("Docker", "medio", &p_docker.raiz),
+            ),
+        ];
+        let graficos = [0, 1, 2].map(|i: usize| {
+            let g = Grafico::novo(46, |_, _, _, _| {});
+            itens[i].1.resumo.append(&g.area);
+            g
+        });
+        let fatias = Rc::new(Cell::new([(0.0, SISTEMA); 3]));
+        let barra = barra(&fatias);
         let (ritmo, cheio) = (rotulo("fraco", 0.0), rotulo("titulo", 1.0));
         ritmo.set_hexpand(true);
         let previsao = caixa(
@@ -227,24 +271,9 @@ impl App {
             &[ritmo.upcast_ref(), cheio.upcast_ref()],
         );
         previsao.set_visible(false);
-        let disco = caixa(
-            Orientation::Vertical,
-            8,
-            &[topo.upcast_ref(), barra.upcast_ref(), previsao.upcast_ref()],
-        );
-        disco.add_css_class("secao");
-
-        // Docker
-        let titulo = texto("titulo", "Docker ▾");
-        titulo.set_hexpand(true);
-        let resumo_docker = rotulo("fraco", 1.0);
-        let docker = caixa(
-            Orientation::Horizontal,
-            8,
-            &[titulo.upcast_ref(), resumo_docker.upcast_ref()],
-        );
-        docker.add_css_class("secao");
-        docker.set_visible(false);
+        itens[3].1.resumo.append(&barra);
+        itens[3].1.resumo.append(&previsao);
+        itens[4].1.raiz.set_visible(false);
 
         // Revisão da limpeza
         let t = rotulo("titulo", 0.0);
@@ -279,16 +308,16 @@ impl App {
                 botoes.upcast_ref(),
             ],
         );
-        revisao.add_css_class("secao");
+        revisao.add_css_class("bloco");
         revisao.set_visible(false);
 
         // Rodapé
         let pe = gtk::Box::builder()
             .homogeneous(true)
-            .css_classes(["secao"])
+            .css_classes(["bloco"])
             .build();
         let rodape = ["NVMe 1", "NVMe 2", "Rede"].map(|n| {
-            let (a, b) = (rotulo("fraco", 0.0), rotulo("valor", 0.0));
+            let (a, b) = (rotulo("fraco", 0.0), rotulo("titulo", 0.0));
             a.set_text(n);
             b.set_text("–");
             pe.append(&caixa(
@@ -301,20 +330,15 @@ impl App {
 
         let cartao = caixa(
             Orientation::Vertical,
-            18,
+            0,
             &[
                 cabeca.upcast_ref(),
                 alerta.upcast_ref(),
-                cpu.raiz.upcast_ref(),
-                p_cpu.m.raiz.upcast_ref(),
-                gpu.raiz.upcast_ref(),
-                p_gpu.m.raiz.upcast_ref(),
-                mem.raiz.upcast_ref(),
-                memoria.raiz.upcast_ref(),
-                disco.upcast_ref(),
-                p_disco.m.raiz.upcast_ref(),
-                docker.upcast_ref(),
-                p_docker.m.raiz.upcast_ref(),
+                itens[0].1.raiz.upcast_ref(),
+                itens[1].1.raiz.upcast_ref(),
+                itens[2].1.raiz.upcast_ref(),
+                itens[3].1.raiz.upcast_ref(),
+                itens[4].1.raiz.upcast_ref(),
                 revisao.upcast_ref(),
                 pe.upcast_ref(),
             ],
@@ -362,19 +386,14 @@ impl App {
             p_gpu,
             p_disco,
             p_docker,
-            cpu,
-            gpu,
-            mem,
             memoria,
-            disco,
-            livre,
+            itens,
+            graficos,
             barra,
             fatias,
             previsao,
             ritmo,
             cheio,
-            docker,
-            resumo_docker,
             rodape,
             alerta,
             manchete,
@@ -425,18 +444,14 @@ impl App {
             }
         });
         self.mover.add_controller(g);
-        for (p, resumo, _, topo) in self.paineis() {
-            for (w, alvo) in [(resumo, p), (topo, Painel::Nenhum)] {
-                w.set_cursor_from_name(Some("pointer"));
-                let g = gtk::GestureClick::new();
-                let s = Rc::downgrade(self);
-                g.connect_released(move |_, _, _, _| {
-                    if let Some(s) = s.upgrade() {
-                        s.abrir(alvo)
-                    }
-                });
-                w.add_controller(g);
-            }
+        for (p, i) in &self.itens {
+            let (p, s) = (*p, Rc::downgrade(self));
+            i.botao.connect_clicked(move |_| {
+                if let Some(s) = s.upgrade() {
+                    let aberto = s.canais.aberto.ver() == p;
+                    s.abrir(if aberto { Painel::Nenhum } else { p })
+                }
+            });
         }
         clique(&self.cancelar, |s| {
             s.revisao.set_visible(false);
@@ -587,28 +602,6 @@ impl App {
         self.atualizar_bandeja();
     }
 
-    /// (painel, resumo clicável, detalhe, topo do detalhe)
-    pub fn paineis(&self) -> [(Painel, &gtk::Box, &gtk::Box, &gtk::Box); 5] {
-        let (c, g, d, k) = (
-            &self.p_cpu.m,
-            &self.p_gpu.m,
-            &self.p_disco.m,
-            &self.p_docker.m,
-        );
-        [
-            (Painel::Cpu, &self.cpu.raiz, &c.raiz, &c.topo),
-            (Painel::Gpu, &self.gpu.raiz, &g.raiz, &g.topo),
-            (
-                Painel::Memoria,
-                &self.mem.raiz,
-                &self.memoria.raiz,
-                &self.memoria.topo,
-            ),
-            (Painel::Disco, &self.disco, &d.raiz, &d.topo),
-            (Painel::Docker, &self.docker, &k.raiz, &k.topo),
-        ]
-    }
-
     /// Um painel por vez: dois não cabem na altura da tela.
     pub fn abrir(&self, p: Painel) {
         if p != Painel::Nenhum && self.revisao.is_visible() {
@@ -618,13 +611,13 @@ impl App {
             self.revisao.set_visible(false);
         }
         self.canais.aberto.por(p);
+        self.atualizar_alerta();
         self.arrumar();
         if p == Painel::Nenhum {
             return;
         }
         self.mostrar();
         self.mostrar_docker();
-        self.atualizar_alerta();
         for a in &self.canais.acordar {
             let _ = a.send(());
         }
@@ -648,50 +641,82 @@ impl App {
             self.canais.aberto.por(Painel::Nenhum);
         }
         let aberto = self.canais.aberto.ver();
-        for (p, resumo, detalhe, _) in self.paineis() {
-            resumo.set_visible(p != aberto && existe(p));
-            detalhe.set_visible(p == aberto);
+        for (p, i) in &self.itens {
+            i.raiz.set_visible(existe(*p));
+            i.abrir(*p == aberto);
         }
         // Os detalhes mais altos, ou um aviso junto, não cabem em 1080 px com os gráficos.
         let apertado = matches!(aberto, Painel::Disco | Painel::Docker)
             || (aberto != Painel::Nenhum && self.alerta.is_visible());
-        for m in [&self.cpu, &self.gpu, &self.mem] {
-            m.grafico.set_visible(!apertado);
+        for (g, (p, _)) in self.graficos.iter().zip(&self.itens) {
+            g.area.set_visible(!apertado || *p == aberto);
         }
+    }
+
+    /// Última hora do histórico, com a leitura atual na ponta.
+    fn curva(&self, i: usize, atual: f64, laranja: f64, vermelho: f64) {
+        let fim = historia::agora();
+        let ini = fim - 3600;
+        let mut pontos: Vec<_> = self
+            .e
+            .borrow()
+            .historia
+            .desde(ini)
+            .iter()
+            .filter(|p| p.v[i] > 0.0)
+            .map(|p| (p.t, p.v[i] as f64))
+            .collect();
+        pontos.push((fim, atual));
+        let temp = i < 2;
+        self.graficos[i].mostrar(Curva {
+            pontos,
+            ini,
+            fim,
+            base: if temp { 30.0 } else { 0.0 },
+            topo: 100.0,
+            laranja,
+            vermelho,
+            unidade: if temp { "°" } else { "%" },
+        });
     }
 
     pub fn mostrar(&self) {
         self.arrumar();
         let (e, c) = (self.e.borrow(), self.cfg.borrow());
         let (a, aberto) = (&e.amostra, self.canais.aberto.ver());
-        let se = |sim: bool| if sim { Nivel::Quente } else { Nivel::Normal };
+        let [(_, cpu), (_, gpu), (_, mem), ..] = &self.itens;
         let perto = |t: Option<f64>, l: f64| t.is_some_and(|t| t >= l - 10.0);
-        let n_cpu = nivel(a.cpu_temp, c.cpu_laranja, c.cpu_vermelho);
-        self.cpu.mostrar(
-            a.cpu.uso,
+        let n = a.cpu.nucleos.len();
+        cpu.mostrar(
             &graus(a.cpu_temp),
             &format!("{:.0}%", a.cpu.uso),
-            &self.modelo,
-            n_cpu,
+            &if n > BARRAS {
+                format!("{}, {n} threads", self.modelo)
+            } else {
+                self.modelo.clone()
+            },
+            nivel(a.cpu_temp, c.cpu_laranja, c.cpu_vermelho),
         );
+        if let Some(t) = a.cpu_temp {
+            self.curva(0, t, c.cpu_laranja, c.cpu_vermelho);
+        }
         if aberto == Painel::Cpu {
-            self.p_cpu.mostrar(a, n_cpu);
+            self.p_cpu.mostrar(a);
         }
         if let Some(g) = &a.gpu {
             let sub = match g.mem {
                 Some((u, t)) => format!("{}, {} de {} GiB", g.nome, gib(u), gib(t)),
                 None => g.nome.clone(),
             };
-            let n = nivel(Some(g.temp), c.gpu_laranja, c.gpu_vermelho);
-            self.gpu.mostrar(
-                g.uso.unwrap_or(0.0),
+            gpu.mostrar(
                 &graus(Some(g.temp)),
                 &g.uso.map_or(String::new(), |u| format!("{u:.0}%")),
                 &sub,
-                n,
+                nivel(Some(g.temp), c.gpu_laranja, c.gpu_vermelho),
             );
+            self.curva(1, g.temp, c.gpu_laranja, c.gpu_vermelho);
             if aberto == Painel::Gpu {
-                self.p_gpu.mostrar(g, n);
+                self.p_gpu.mostrar(g);
             }
         }
         let m = &a.mem;
@@ -700,14 +725,17 @@ impl App {
         } else {
             String::new()
         };
-        self.mem.mostrar(
-            m.pct(),
+        // Vermelho com menos de 5% disponível, como em `Memoria::saude`.
+        let vermelho = 95f64.max(c.limite_memoria);
+        mem.mostrar(
             &format!("{:.0}%", m.pct()),
             &swap,
             &format!("{} de {} GiB", gib(m.usada()), gib(m.total)),
-            m.saude().max(se(m.pct() >= c.limite_memoria)),
+            m.saude()
+                .max(nivel(Some(m.pct()), c.limite_memoria, vermelho)),
         );
-        self.memoria.mostrar(m);
+        self.curva(2, m.pct(), c.limite_memoria, vermelho);
+        self.memoria.mostrar(m, aberto == Painel::Memoria);
         for (i, (_, v)) in self.rodape.iter().take(2).enumerate() {
             let t = a.nvme.get(i).map(|n| n.1);
             v.set_text(&graus(t));
@@ -723,8 +751,6 @@ impl App {
     pub fn mostrar_disco(&self) {
         let e = self.e.borrow();
         let (a, d) = (&e.amostra, e.docker.as_ref());
-        self.livre
-            .set_text(&format!("{} livres", bytes(a.disco_livre)));
         let (ritmo, cheio) = e.previsao();
         let limite = self.cfg.borrow().limite_disco;
         let urgente = nivel_prazo(cheio);
@@ -733,7 +759,12 @@ impl App {
         } else {
             Nivel::Normal
         });
-        pintar(&self.livre, n);
+        self.itens[3].1.mostrar(
+            &format!("{} livres", bytes(a.disco_livre)),
+            "",
+            &bytes(a.disco_usado + a.disco_livre),
+            n,
+        );
         let t = paineis::texto_ritmo(ritmo);
         self.previsao.set_visible(!t.is_empty());
         self.ritmo.set_text(&t);
@@ -741,14 +772,16 @@ impl App {
             format!("cheio em {}", historia::prazo(s))
         }));
         pintar(&self.cheio, urgente);
-        let (f, _) = paineis::fatiar(a, d);
+        let total = (a.disco_usado + a.disco_livre).max(1) as f64;
+        let [x, y, z] = paineis::fatiar(a, d).map(|v| v as f64 / total);
+        let f = [(x, SISTEMA), (y, DADOS), (z, CACHE)];
         if self.fatias.replace(f) != f {
             self.barra.queue_draw();
         }
         if self.canais.aberto.ver() == Painel::Disco {
             let nvme = self.cfg.borrow().limite_nvme;
             self.p_disco
-                .mostrar(a, d, &e.ssds, &e.historia, ritmo, cheio, n, nvme);
+                .mostrar(a, d, &e.ssds, &e.historia, cheio, nvme);
         }
     }
 
@@ -756,11 +789,13 @@ impl App {
         self.arrumar();
         let e = self.e.borrow();
         let Some(v) = &e.conteineres else { return };
-        let mut t = paineis::contar_ativos(v.len());
-        if let Some(d) = &e.docker {
-            t += &format!(", cache {}", bytes(d.cache));
-        }
-        self.resumo_docker.set_text(&t);
+        let cache = e
+            .docker
+            .as_ref()
+            .map_or(String::new(), |d| format!("cache {}", bytes(d.cache)));
+        self.itens[4]
+            .1
+            .mostrar(&paineis::contar_ativos(v.len()), &cache, "", Nivel::Normal);
         if self.canais.aberto.ver() == Painel::Docker {
             self.p_docker
                 .mostrar(v, e.docker.as_ref(), &e.historia, e.amostra.mem.total);

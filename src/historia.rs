@@ -74,12 +74,19 @@ impl Historia {
             let onda = (i as f64 * 0.7).sin() * 3.0 + (i as f64 * 0.13).sin() * 2.0;
             let build = (300..480).contains(&i) || i < 200;
             let usado = a.disco_usado as f64 - (i.min(200) as f64) / 60.0 * 40e9;
+            // Nos últimos 15 minutos, chega aos valores lidos agora.
+            let perto = 1.0 - (i as f64 / 15.0).min(1.0);
+            let ate = |v: f64, alvo: f64| (v + (alvo - v) * perto) as f32;
+            let gpu = a.gpu.as_ref().map_or(46.0, |g| g.temp);
             h.pontos.push(Ponto {
                 t: fim - i * 60,
                 v: [
-                    if build { 82.0 + onda } else { 40.0 + onda } as f32,
-                    (46.0 + onda / 2.0) as f32,
-                    if build { 78.0 + onda } else { 30.0 + onda } as f32,
+                    ate(
+                        if build { 82.0 } else { 40.0 } + onda,
+                        a.cpu_temp.unwrap_or(40.0),
+                    ),
+                    ate(46.0 + onda / 2.0, gpu),
+                    ate(if build { 78.0 } else { 30.0 } + onda, a.mem.pct()),
                     (usado / total * 100.0) as f32,
                 ],
                 usado: usado as u64,

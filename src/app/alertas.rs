@@ -150,7 +150,10 @@ impl App {
             self.revisar
                 .set_visible(t == Tipo::Disco && e.docker.is_some() && !revisando);
         }
-        self.alerta.set_visible(e.visivel.is_some());
+        // Com Disco ou Docker abertos, o detalhe já mostra o mesmo e tem o botão de limpar.
+        let repetido = e.visivel == Some(Tipo::Disco)
+            && matches!(self.canais.aberto.ver(), Painel::Disco | Painel::Docker);
+        self.alerta.set_visible(e.visivel.is_some() && !repetido);
         // Com alerta, passa à frente das outras janelas; sem alerta, volta para o fundo.
         let acima = e.visivel.is_some() || e.frente;
         if acima != e.acima

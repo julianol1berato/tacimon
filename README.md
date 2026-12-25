@@ -7,7 +7,7 @@ memory, disk and Docker usage, with a tray icon next to the clock. Written in Ru
 The interface is in Brazilian Portuguese.
 
 - CPU and GPU temperature with configurable orange and red thresholds
-- Per-core CPU usage, clock, load, PSI, throttling and top processes
+- Per-core CPU usage (bars up to 16 threads, a heat map above that), clock, load, PSI, throttling and top processes
 - GPU VRAM per process, clock, power, and what is limiting it
 - Memory breakdown: used, reclaimable cache, free, PSI, swap, OOM kills and top processes
 - Disk usage split into system, Docker and build cache, with a "full in ~3 h" forecast, I/O and PSI
@@ -17,7 +17,7 @@ The interface is in Brazilian Portuguese.
 - Docker cleanup that always asks first and never touches containers, volumes or named images
 - Desktop notifications for full disk, a disk about to fill, OOM kills, memory and critical temperature
 
-<p><img src="dados/capturas/widget.png" width="300" alt="Widget"> <img src="dados/capturas/disco.png" width="300" alt="Disk panel"> <img src="dados/capturas/docker.png" width="300" alt="Docker panel"></p>
+<p><img src="dados/capturas/widget.png" width="300" alt="Widget"> <img src="dados/capturas/disco.png" width="300" alt="Disk panel"> <img src="dados/capturas/docker.png" width="300" alt="Docker panel"> <img src="dados/capturas/nucleos.png" width="300" alt="CPU panel with 40 threads"></p>
 
 <img src="dados/capturas/historico.png" width="900" alt="History window">
 
@@ -41,7 +41,7 @@ simulated files, so reports from real hardware are welcome. Intel does not repor
     ./empacotar.sh                                     # builds pacote/*.deb
 
 Preview alerts without risk: `vigia --simular disco` (also `cpu`, `cpu-critica`, `gpu`,
-`gpu-critica`, `memoria`).
+`gpu-critica`, `memoria`, `nucleos-40`, `nucleos-128`).
 
 ## License
 

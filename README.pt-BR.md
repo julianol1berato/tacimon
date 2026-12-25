@@ -15,13 +15,15 @@ Remover: `sudo apt remove vigia`. As preferências ficam em `~/.config/vigia`.
 
 - Mover: arraste pelo topo, onde está escrito "Vigia". A posição fica gravada.
 - Ícone da bandeja: clique para trazer à frente ou mandar para o fundo; o menu tem Ocultar, Ajustes e Sair.
-- Detalhes: clique em Processador, Placa de vídeo, Memória, Disco ou Docker. Abre um por vez; clique no título para fechar.
+- Detalhes: clique em Processador, Placa de vídeo, Memória, Disco ou Docker. Abre um por vez; clique na mesma linha para fechar. Tab e Enter também funcionam.
+- Nomes com sublinhado pontilhado têm explicação ao passar o mouse; os gráficos mostram hora e valor.
+- Uso por processo e contêiner em núcleos: 5,1 é o mesmo que 510%.
 - Previsão de disco cheio: usa o ritmo dos últimos 15 minutos e só aparece a partir de 1 GB/h.
 - Histórico: de 1 hora a 7 dias, guardado em `~/.local/state/vigia/historico.tsv`.
 - SSDs: desgaste e total escrito vêm do UDisks2, sem root.
 - Notificações: disco, SSD, OOM kill, memória e temperatura crítica. Dá para desligar em "Ajustes".
 - Cores e limites: "Ajustes", ou `~/.config/vigia/config.toml` (reinicie depois de editar à mão).
-- Ver as cores e avisos: `vigia --simular disco`, `cpu`, `cpu-critica`, `gpu`, `gpu-critica` ou `memoria`.
+- Ver as cores e avisos: `vigia --simular disco`, `cpu`, `cpu-critica`, `gpu`, `gpu-critica`, `memoria`, `nucleos-40` ou `nucleos-128`.
 
 A limpeza do Docker só acontece ao clicar em "Apagar". Ela remove o cache de build sem uso e,
 se marcado, imagens sem nome. Contêineres, volumes e imagens com nome não são tocados.
