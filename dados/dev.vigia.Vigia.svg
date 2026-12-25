@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc0ff"/><stop offset="1" stop-color="#4f8fe6"/></linearGradient>
+<clipPath id="v"><circle cx="64" cy="64" r="40"/></clipPath></defs>
+<circle cx="64" cy="64" r="60" fill="url(#a)"/><circle cx="110.2" cy="83.1" r="3.4" fill="#17324f"/><circle cx="83.1" cy="110.2" r="3.4" fill="#17324f"/><circle cx="44.9" cy="110.2" r="3.4" fill="#17324f"/><circle cx="17.8" cy="83.1" r="3.4" fill="#17324f"/><circle cx="17.8" cy="44.9" r="3.4" fill="#17324f"/><circle cx="44.9" cy="17.8" r="3.4" fill="#17324f"/><circle cx="83.1" cy="17.8" r="3.4" fill="#17324f"/><circle cx="110.2" cy="44.9" r="3.4" fill="#17324f"/>
+<circle cx="64" cy="64" r="43" fill="#2f66ad"/>
+<circle cx="64" cy="64" r="40" fill="#1c1d20"/>
+<g clip-path="url(#v)"><path d="M20 70H44L54 46L68 86L79 60L85 70H108V110H20Z" fill="#ff9d4d" fill-opacity=".18"/>
+<path d="M20 70H44L54 46L68 86L79 60L85 70H108" fill="none" stroke="#ff9d4d" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

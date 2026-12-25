@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.vigia.Vigia</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Vigia</name>
+  <summary>Temperaturas, memória, disco e Docker num widget de tela</summary>
+  <description>
+    <p>Widget fixo na área de trabalho, com ícone ao lado do relógio.</p>
+    <ul>
+      <li>Temperatura e uso do processador e da placa de vídeo NVIDIA, com cores por limiar</li>
+      <li>Memória, rede e temperatura dos SSDs</li>
+      <li>Aviso de disco cheio e limpeza do cache de build do Docker, sempre com confirmação</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.vigia.Vigia.desktop</launchable>
+  <developer id="dev.vigia"><name>Vigia</name></developer>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="1.0.0" date="2026-12-25"/></releases>
+</component>

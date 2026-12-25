@@ -1,0 +1,21 @@
+[package]
+name = "vigia"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+async-channel = "2.5.0"
+gdk4-x11 = "0.11.5"
+gtk = { version = "0.11.5", package = "gtk4", features = ["v4_12"] }
+ksni = { version = "0.4.0", default-features = false, features = ["blocking", "tokio"] }
+libc = "0.2.192"
+nvml-wrapper = "0.13.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
+x11rb = { version = "0.14.0", features = ["randr"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+panic = "abort"

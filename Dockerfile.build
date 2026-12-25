@@ -1,0 +1,8 @@
+# Compila no Debian 13, o sistema mais antigo suportado: o mesmo .deb serve no Ubuntu 26.04.
+FROM rust:1.93-trixie
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends \
+    libgtk-4-dev dpkg-dev desktop-file-utils appstream librsvg2-bin \
+ && rustup component add clippy rustfmt \
+ && rm -rf /var/lib/apt/lists/*
+ENV CARGO_HOME=/src/.cargo-home HOME=/tmp
+WORKDIR /src
