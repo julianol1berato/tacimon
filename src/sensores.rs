@@ -1,16 +1,9 @@
-//! Leituras do sistema: /proc, /sys, statvfs e NVML.
-use crate::memoria::Memoria;
-use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
+//! Leituras do sistema: /proc, /sys, statvfs e GPU.
+use crate::{
+    gpu::{Gpu, Leitor},
+    memoria::Memoria,
+};
 use std::{ffi::CString, fs, path::PathBuf, time::Instant};
-
-#[derive(Debug, Clone, Default)]
-pub struct Gpu {
-    pub nome: String,
-    pub uso: f64,
-    pub temp: f64,
-    pub mem_usada: u64,
-    pub mem_total: u64,
-}
 
 #[derive(Debug, Clone, Default)]
 pub struct Amostra {
@@ -45,7 +38,7 @@ pub struct Sensores {
     rede_antes: Option<(String, u64, Instant)>,
     cpu_temp: Option<PathBuf>,
     nvme: Vec<PathBuf>,
-    nvml: Option<Nvml>,
+    gpu: Leitor,
     leituras: u64,
 }
 
@@ -57,7 +50,7 @@ impl Sensores {
             rede_antes: None,
             cpu_temp: None,
             nvme: vec![],
-            nvml: None,
+            gpu: Leitor::novo(),
             leituras: 0,
         };
         s.procurar();
@@ -84,12 +77,7 @@ impl Sensores {
                 _ => {}
             }
         }
-        if self.nvml.is_none() {
-            self.nvml = Nvml::builder()
-                .lib_path("libnvidia-ml.so.1".as_ref())
-                .init()
-                .ok();
-        }
+        self.gpu.procurar();
     }
 
     pub fn ler(&mut self, detalhar: bool) -> Amostra {
@@ -107,32 +95,13 @@ impl Sensores {
         Amostra {
             cpu_uso: pct(dt.saturating_sub(di), dt),
             cpu_temp: self.cpu_temp.as_ref().and_then(temperatura),
-            gpu: self.ler_gpu(),
+            gpu: self.gpu.ler(),
             mem: Memoria::ler(detalhar),
             disco_usado,
             disco_livre,
             nvme: self.nvme.iter().filter_map(temperatura).collect(),
             rede: self.ler_rede(),
         }
-    }
-
-    fn ler_gpu(&mut self) -> Option<Gpu> {
-        let lida = (|| {
-            let d = self.nvml.as_ref()?.device_by_index(0).ok()?;
-            let m = d.memory_info().ok()?;
-            Some(Gpu {
-                nome: d.name().unwrap_or_default().replace("NVIDIA GeForce ", ""),
-                uso: d.utilization_rates().map(|u| u.gpu as f64).unwrap_or(0.0),
-                temp: d.temperature(TemperatureSensor::Gpu).ok()? as f64,
-                mem_usada: m.used,
-                mem_total: m.total,
-            })
-        })();
-        if lida.is_none() {
-            // Driver recarregado ou ausente: `procurar` tenta de novo depois.
-            self.nvml = None;
-        }
-        lida
     }
 
     fn ler_disco(&self) -> (u64, u64) {

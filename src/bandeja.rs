@@ -1,5 +1,8 @@
 //! Ícone ao lado do relógio (StatusNotifierItem), com a cor da temperatura.
-use crate::{AZUL, LARANJA, Msg, Nivel, VERMELHO};
+use crate::{
+    formato::{AZUL, LARANJA, Nivel, VERMELHO},
+    servicos::Msg,
+};
 use gtk::cairo;
 use ksni::{blocking::TrayMethods, menu::StandardItem};
 

@@ -12,6 +12,7 @@ pub struct Config {
     pub intervalo_segundos: u64,
     pub adiar_minutos: u64,
     pub disco: String,
+    pub notificar: bool,
     pub cpu_laranja: f64,
     pub cpu_vermelho: f64,
     pub gpu_laranja: f64,
@@ -31,6 +32,7 @@ impl Default for Config {
             intervalo_segundos: 2,
             adiar_minutos: 60,
             disco: "/".into(),
+            notificar: true,
             cpu_laranja: 75.0,
             cpu_vermelho: 98.0,
             gpu_laranja: 75.0,
@@ -64,6 +66,8 @@ margem = {}
 intervalo_segundos = {}
 adiar_minutos = {}
 disco = {}
+# Notificações do sistema: avisos, OOM kill e temperatura crítica.
+notificar = {}
 
 # Processador e placa de vídeo, em °C: só muda a cor da temperatura, sem aviso.
 cpu_laranja = {:?}
@@ -82,6 +86,7 @@ limite_memoria = {:?}
             self.intervalo_segundos,
             self.adiar_minutos,
             aspas(&self.disco),
+            self.notificar,
             self.cpu_laranja,
             self.cpu_vermelho,
             self.gpu_laranja,

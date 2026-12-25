@@ -1,8 +1,8 @@
 //! Janela de ajustes: limiares de cor, limites de aviso e posição.
 use crate::{
-    App, caixa,
+    app::App,
+    componentes::{caixa, rotulo},
     config::{self, Config},
-    rotulo,
 };
 use gtk::{Align, Orientation, prelude::*};
 use std::{cell::Cell, rc::Rc};
@@ -69,6 +69,8 @@ pub fn abrir(app: &Rc<App>) {
         avisos.attach(&campos[i + 4], 1, i as i32, 1, 1);
     }
 
+    let notificar = gtk::CheckButton::with_label("Notificações do sistema");
+    notificar.set_active(c.notificar);
     let sessao = gtk::CheckButton::with_label("Abrir ao entrar na sessão");
     sessao.set_active(config::inicio_automatico());
 
@@ -105,6 +107,7 @@ pub fn abrir(app: &Rc<App>) {
             avisos.upcast_ref(),
             texto("titulo", "Posição").upcast_ref(),
             canto.upcast_ref(),
+            notificar.upcast_ref(),
             sessao.upcast_ref(),
             erro.upcast_ref(),
             botoes.upcast_ref(),
@@ -194,6 +197,7 @@ pub fn abrir(app: &Rc<App>) {
         if n.cpu_laranja >= n.cpu_vermelho || n.gpu_laranja >= n.gpu_vermelho {
             return;
         }
+        n.notificar = notificar.is_active();
         if voltar.get() {
             (n.posicao, n.monitor) = (None, String::new());
         }

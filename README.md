@@ -1,27 +1,37 @@
 # Vigia
 
-Widget de temperaturas, memória, disco e Docker para X11, com ícone ao lado do relógio. Rust e GTK4.
+[Português](README.pt-BR.md)
 
-## Instalar (Debian 13 e Ubuntu 26.04, 64 bits)
+A desktop widget for Linux on X11, built for machines that run Docker builds. It shows temperatures,
+memory, disk and Docker usage, with a tray icon next to the clock. Written in Rust and GTK4.
+The interface is in Brazilian Portuguese.
 
-    sudo apt install ./vigia_1.1.0_amd64.deb
+- CPU and GPU temperature with configurable orange and red thresholds
+- Memory breakdown: used, reclaimable cache, free, PSI, swap, OOM kills and top processes
+- Disk usage split into system, Docker images and volumes, and build cache
+- Docker cleanup that always asks first and never touches containers, volumes or named images
+- Desktop notifications for full disk, OOM kills and critical temperature
 
-Abra "Vigia" no menu de aplicativos. Para abrir com a sessão, marque a opção em "Ajustes".
-Remover: `sudo apt remove vigia`. As preferências ficam em `~/.config/vigia`.
+## Install (Debian 13 and Ubuntu 26.04, amd64)
 
-## Usar
+    sudo apt install ./vigia_*_amd64.deb
 
-- Mover: arraste pelo topo, onde está escrito "Vigia". A posição fica gravada.
-- Ícone da bandeja: clique para trazer à frente ou mandar para o fundo; o menu tem Ocultar, Ajustes e Sair.
-- Memória: clique para abrir composição, PSI, swap, OOM kills e processos.
-- Cores e limites: "Ajustes", ou `~/.config/vigia/config.toml` (reinicie depois de editar à mão).
-- Ver as cores e avisos: `vigia --simular disco`, `cpu`, `cpu-critica`, `gpu`, `gpu-critica` ou `memoria`.
+Then open "Vigia" from the applications menu. Settings live in `~/.config/vigia/config.toml`.
 
-A limpeza do Docker só acontece ao clicar em "Apagar". Ela remove o cache de build sem uso e,
-se marcado, imagens sem nome. Contêineres, volumes e imagens com nome não são tocados.
+## Hardware
 
-## Desenvolver
+NVIDIA is read through NVML. AMD and Intel are read from sysfs and are covered only by tests with
+simulated files, so reports from real hardware are welcome. Intel does not report GPU usage.
 
-- Ambiente (uma vez): `docker build -t vigia-build - < Dockerfile.build`
-- Testes: `./c.sh test`
-- Gerar o .deb em `pacote/`: `./empacotar.sh`
+## Develop
+
+    docker build -t vigia-build - < Dockerfile.build   # once
+    ./c.sh test
+    ./empacotar.sh                                     # builds pacote/*.deb
+
+Preview alerts without risk: `vigia --simular disco` (also `cpu`, `cpu-critica`, `gpu`,
+`gpu-critica`, `memoria`).
+
+## License
+
+MIT

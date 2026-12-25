@@ -16,7 +16,8 @@ for t in 48 128; do
   mkdir -p "$R/usr/share/icons/hicolor/${t}x$t/apps"
   rsvg-convert -w $t -h $t dados/$ID.svg -o "$R/usr/share/icons/hicolor/${t}x$t/apps/$ID.png"
 done
-install -Dm644 README.md -t "$R/usr/share/doc/vigia"
+install -Dm644 LICENSE "$R/usr/share/doc/vigia/copyright"
+install -Dm644 README.md README.pt-BR.md -t "$R/usr/share/doc/vigia"
 printf 'Source: vigia\nPackage: vigia\nArchitecture: amd64\n' > "$T/debian/control"
 DEPS=$(cd "$T" && dpkg-shlibdeps -O raiz/usr/bin/vigia | sed 's/^shlibs:Depends=//')
 cat > "$R/DEBIAN/control" <<FIM
@@ -24,6 +25,7 @@ Package: vigia
 Version: $V
 Architecture: amd64
 Maintainer: Vigia <vigia@localhost>
+Homepage: https://github.com/julianol1berato/vigia
 Section: utils
 Priority: optional
 Installed-Size: $(du -sk "$R/usr" | cut -f1)
@@ -31,7 +33,7 @@ Depends: $DEPS
 Recommends: fonts-inter
 Description: widget de temperaturas, memória, disco e Docker
  Widget de tela para X11, com ícone ao lado do relógio. Mostra a temperatura do
- processador e da placa de vídeo NVIDIA, memória, rede, SSDs e disco, e permite
+ processador e da placa de vídeo, memória, rede, SSDs e disco, e permite
  limpar o cache de build do Docker com confirmação.
 FIM
 mkdir -p pacote

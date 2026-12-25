@@ -1,5 +1,8 @@
 //! Memória em detalhe: composição, PSI, swap, OOM e processos.
-use crate::{AZUL, CLARO, LARANJA, Nivel, VERMELHO, caixa, gib, rotulo};
+use crate::{
+    componentes::{caixa, rotulo},
+    formato::{AZUL, CLARO, LARANJA, Nivel, VERMELHO, gib},
+};
 use gtk::{Align, Orientation, prelude::*};
 use std::{
     cell::Cell,
