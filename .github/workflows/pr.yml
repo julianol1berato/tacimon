@@ -1,0 +1,18 @@
+name: Regras de PR
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, labeled, unlabeled]
+permissions:
+  contents: read
+jobs:
+  regras:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: .github/verificar-pr.sh "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+          CORPO: ${{ github.event.pull_request.body }}
+          ETIQUETAS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
