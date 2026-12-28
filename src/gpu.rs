@@ -236,7 +236,7 @@ fn detalhe_sysfs(d: &Path) -> Detalhe {
 mod testes {
     use super::*;
     fn arvore(nome: &str, placas: &[(&str, &[(&str, &str)])]) -> PathBuf {
-        let r = std::env::temp_dir().join(format!("vigia-{nome}-{}", std::process::id()));
+        let r = std::env::temp_dir().join(format!("tacimon-{nome}-{}", std::process::id()));
         for (c, arquivos) in placas {
             for (a, v) in *arquivos {
                 let p = r.join(c).join("device").join(a);

@@ -125,7 +125,7 @@ pub fn abrir(app: &Rc<App>) {
         m(&tudo, 24);
     }
     let janela = gtk::Window::builder()
-        .title("Ajustes do Vigia")
+        .title("Ajustes do Tacimon")
         .resizable(false)
         .css_classes(["ajustes"])
         .child(&tudo)

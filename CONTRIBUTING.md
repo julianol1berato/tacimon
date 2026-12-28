@@ -35,7 +35,7 @@ der para dividir, explique no PR: o mantenedor pode liberar com a etiqueta `tama
 
 ## Uso de IA
 
-IA é bem-vinda aqui, e o próprio Vigia é escrito com ela. A declaração é obrigatória **também quando você não usou**.
+IA é bem-vinda aqui, e o próprio Tacimon é escrito com ela. A declaração é obrigatória **também quando você não usou**.
 Se usou, o PR informa:
 
 | Campo | Exemplo |
@@ -53,7 +53,7 @@ Um PR é fechado se quem enviou não souber explicar o que o código faz, ou se 
 ## Antes de abrir o PR
 
 ```bash
-docker build -t vigia-build - < Dockerfile.build   # uma vez
+docker build -t tacimon-build - < Dockerfile.build   # uma vez
 ./c.sh fmt --check
 ./c.sh clippy --all-targets -- -D warnings
 ./c.sh test
@@ -62,7 +62,7 @@ docker build -t vigia-build - < Dockerfile.build   # uma vez
 - **Bug corrigido** traz um teste que falha na `main` e passa na sua branch.
 - **Mudança visível** traz uma entrada no `CHANGELOG.md`, em "Não lançado": `Adicionado`, `Alterado`, `Corrigido` ou
   `Removido`. Não edite versões já lançadas.
-- **Mudança visual** traz imagens de antes e depois. `vigia --simular` ajuda a montar a cena.
+- **Mudança visual** traz imagens de antes e depois. `tacimon --simular` ajuda a montar a cena.
 - **Sem sobras:** nada de código morto, função pela metade ou refatoração que ninguém pediu.
 - **Documentação** que cita o que você mudou é corrigida no mesmo PR.
 - **Autoria:** confira nome e e-mail dos commits com `git log --format='%h %an <%ae>' origin/main..HEAD`.
@@ -93,4 +93,4 @@ Ao contribuir, você aceita que o seu código seja distribuído sob a licença [
 ---
 
 Processo inspirado nos projetos de Fabio Akita, como o [ai-memory](https://github.com/akitaonrails/ai-memory) e o
-[ai-usagebar](https://github.com/akitaonrails/ai-usagebar). O limite de linhas e a declaração de IA são regras do Vigia.
+[ai-usagebar](https://github.com/akitaonrails/ai-usagebar). O limite de linhas e a declaração de IA são regras do Tacimon.

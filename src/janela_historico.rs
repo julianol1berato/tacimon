@@ -225,7 +225,7 @@ pub fn abrir(app: &Rc<App>) {
     );
     tudo.add_css_class("folga");
     let janela = gtk::Window::builder()
-        .title("Histórico do Vigia")
+        .title("Histórico do Tacimon")
         .resizable(false)
         .css_classes(["ajustes"])
         .child(&tudo)

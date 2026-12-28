@@ -1,16 +1,16 @@
-<p align="center"><img src="dados/capturas/banner.png" alt="Vigia: temperatures, memory, disk and Docker, always in sight on your desktop"></p>
+<p align="center"><img src="dados/capturas/banner.png" alt="Tacimon: temperatures, memory, disk and Docker, always in sight on your desktop"></p>
 
 <p align="center">
-  <a href="https://github.com/julianol1berato/vigia/actions/workflows/ci.yml"><img src="https://github.com/julianol1berato/vigia/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/julianol1berato/tacimon/actions/workflows/ci.yml"><img src="https://github.com/julianol1berato/tacimon/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <br>
   <a href="README.pt-BR.md">Português</a> ·
-  <a href="https://github.com/julianol1berato/vigia/releases/latest">Download</a> ·
+  <a href="https://github.com/julianol1berato/tacimon/releases/latest">Download</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-Docker builds fill disks and heat machines while you look at another window. Vigia ("lookout" in Portuguese) is a
-small desktop widget that shows what is going on, and warns you before the disk is full.
+Docker builds fill disks and heat machines while you look at another window. Tacimon is a small desktop
+widget that shows what is going on, and warns you before the disk is full.
 
 - **Knows when the disk will fill up.** It measures the current pace and shows "full in ~4 h", next to how much is build cache.
 - **Explains the number.** Click a row to see what is behind it: cores, processes, containers, VRAM, PSI, SSD wear.
@@ -37,18 +37,18 @@ small desktop widget that shows what is going on, and warns you before the disk 
 
 **History**, from 1 hour to 7 days, with OOM kills marked on the timeline.
 
-*The screenshots mix real readings with simulated data (`vigia --simular`).*
+*The screenshots mix real readings with simulated data (`tacimon --simular`).*
 
 ## Install
 
 For Debian 13 and Ubuntu 26.04, 64-bit PC (amd64), on an **X11** session. Download the `.deb` from the
-[latest release](https://github.com/julianol1berato/vigia/releases/latest) and run:
+[latest release](https://github.com/julianol1berato/tacimon/releases/latest) and run:
 
 ```bash
-sudo apt install ./vigia_*_amd64.deb
+sudo apt install ./tacimon_*_amd64.deb
 ```
 
-Open "Vigia" from the applications menu. To remove it: `sudo apt remove vigia`.
+Open "Tacimon" from the applications menu. To remove it: `sudo apt remove tacimon`.
 
 The interface is in Brazilian Portuguese. Wayland sessions are not supported yet.
 
@@ -61,11 +61,11 @@ The interface is in Brazilian Portuguese. Wayland sessions are not supported yet
 | Bring it forward or hide it | Click the tray icon, next to the clock. |
 | Keep it above other windows | Tray menu, "Sempre na frente". |
 | Change limits, notifications and startup | The settings icon at the top of the widget. |
-| Preview a warning without risk | `vigia --simular disco` |
+| Preview a warning without risk | `tacimon --simular disco` |
 
 Other simulations: `cpu`, `cpu-critica`, `gpu`, `gpu-critica`, `memoria`, `nucleos-40`, `nucleos-128`.
 
-Settings live in `~/.config/vigia/config.toml`, and history in `~/.local/state/vigia/historico.tsv`.
+Settings live in `~/.config/tacimon/config.toml`, and history in `~/.local/state/tacimon/historico.tsv`.
 
 ## Hardware
 
@@ -77,14 +77,14 @@ Settings live in `~/.config/vigia/config.toml`, and history in `~/.local/state/v
 | Containers | Docker socket | Docker Engine, local |
 
 Intel does not report GPU usage. If you have an AMD or Intel GPU, telling us
-[what works and what does not](https://github.com/julianol1berato/vigia/issues/new/choose) is a great first contribution.
+[what works and what does not](https://github.com/julianol1berato/tacimon/issues/new/choose) is a great first contribution.
 
 ## Contribute
 
 Everything builds inside a container, so you only need Docker:
 
 ```bash
-docker build -t vigia-build - < Dockerfile.build   # once
+docker build -t tacimon-build - < Dockerfile.build   # once
 ./c.sh test
 ./empacotar.sh                                     # builds pacote/*.deb
 ```
@@ -92,7 +92,7 @@ docker build -t vigia-build - < Dockerfile.build   # once
 Pull requests are small, start from `main`, and always say whether AI was used and why. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) first. If you use a coding agent, it should follow [AGENTS.md](AGENTS.md).
 
-Vigia itself is written with [Claude Code](https://claude.com/claude-code), directed and reviewed by a person.
+Tacimon itself is written with [Claude Code](https://claude.com/claude-code), directed and reviewed by a person.
 
 ## License
 

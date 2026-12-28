@@ -1,4 +1,4 @@
-//! Vigia: widget de temperaturas, memória, disco e Docker para o X11.
+//! Tacimon: widget de temperaturas, memória, disco e Docker para o X11.
 mod ajustes;
 mod alerta;
 mod app;
@@ -33,7 +33,7 @@ use std::{
 
 fn ajuda() -> String {
     format!(
-        "Vigia {}\nuso: vigia [--version] [--simular disco|cpu|cpu-critica|gpu|gpu-critica|memoria|nucleos-40|nucleos-128]",
+        "Tacimon {}\nuso: tacimon [--version] [--simular disco|cpu|cpu-critica|gpu|gpu-critica|memoria|nucleos-40|nucleos-128]",
         env!("CARGO_PKG_VERSION")
     )
 }
@@ -66,7 +66,7 @@ fn main() -> glib::ExitCode {
     }
     gtk::gdk::set_allowed_backends("x11");
     let app = gtk::Application::builder()
-        .application_id("dev.vigia.Vigia")
+        .application_id("dev.tacimon.Tacimon")
         .build();
     if !simulacao.is_empty() {
         app.set_flags(gtk::gio::ApplicationFlags::NON_UNIQUE);
@@ -83,7 +83,7 @@ fn main() -> glib::ExitCode {
             }
             return;
         }
-        gtk::Window::set_default_icon_name("dev.vigia.Vigia");
+        gtk::Window::set_default_icon_name("dev.tacimon.Tacimon");
         let css = gtk::CssProvider::new();
         css.load_from_string(include_str!("estilo.css"));
         gtk::style_context_add_provider_for_display(
@@ -91,6 +91,7 @@ fn main() -> glib::ExitCode {
             &css,
             gtk::STYLE_PROVIDER_PRIORITY_USER,
         );
+        config::migrar(simulacao.is_empty());
         let cfg = config::carregar();
         let (tx, rx) = async_channel::bounded(8);
         let (ptx, prx) = mpsc::channel();

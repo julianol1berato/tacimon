@@ -27,13 +27,13 @@ arquivos que você não criou. A etiqueta `tamanho-ok` é decisão do mantenedor
 Tudo roda em contêiner; não instale o Rust nem bibliotecas no sistema.
 
 ```bash
-docker build -t vigia-build - < Dockerfile.build     # uma vez
+docker build -t tacimon-build - < Dockerfile.build   # uma vez
 ./c.sh fmt --check
 ./c.sh clippy --all-targets -- -D warnings
 ./c.sh test
-./c.sh build --release                                # target/release/vigia
+./c.sh build --release                                # target/release/tacimon
 ./empacotar.sh                                        # pacote/*.deb
-target/release/vigia --simular disco                  # cena com dados falsos
+target/release/tacimon --simular disco                # cena com dados falsos
 ```
 
 Regras de PR, antes de enviar:
