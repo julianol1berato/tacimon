@@ -1,21 +1,23 @@
 ---
 name: Bug
-about: Algo quebrou ou mostra um valor errado
+about: Something broke or shows a wrong value
 labels: bug
 ---
 
-**Versão** (`tacimon --version`):
+*Pode escrever em português.*
 
-**O que aconteceu**
+**Version** (`tacimon --version`):
 
-**O que você esperava**
+**What happened**
 
-**Como reproduzir**
+**What you expected**
+
+**How to reproduce**
 1.
 
-**Ambiente**
-- Distribuição e ambiente gráfico:
-- CPU e placa de vídeo:
-- Docker (versão, se for o caso):
+**Environment**
+- Distribution and desktop environment:
+- CPU and GPU:
+- Docker (version, if relevant):
 
-**Saída no terminal** (`tacimon`, sem dados pessoais):
+**Terminal output** (`tacimon`, without personal data):
