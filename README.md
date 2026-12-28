@@ -92,7 +92,7 @@ docker build -t tacimon-build - < Dockerfile.build   # once
 Pull requests are small, start from `main`, and always say whether AI was used and why. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) first. If you use a coding agent, it should follow [AGENTS.md](AGENTS.md).
 
-Tacimon itself is written with [Claude Code](https://claude.com/claude-code), directed and reviewed by a person.
+Tacimon itself is written with AI assistance, directed and reviewed by a person.
 
 ## License
 
