@@ -133,7 +133,7 @@ impl App {
         }
         let n = gtk::gio::Notification::new(titulo);
         n.set_body(Some(corpo));
-        n.set_icon(&gtk::gio::ThemedIcon::new("dev.vigia.Vigia"));
+        n.set_icon(&gtk::gio::ThemedIcon::new("dev.tacimon.Tacimon"));
         n.set_priority(gtk::gio::NotificationPriority::High);
         if let Some(a) = self.janela.application() {
             a.send_notification(Some(id), &n);
@@ -160,7 +160,7 @@ impl App {
             && let Some((x, id)) = &e.x
         {
             if let Err(err) = x.camada(*id, acima) {
-                eprintln!("vigia: X11: {err}");
+                eprintln!("tacimon: X11: {err}");
             }
             e.acima = acima;
         }
@@ -184,7 +184,7 @@ impl App {
                 c.sempre_na_frente = !c.sempre_na_frente;
                 self.e.borrow_mut().frente = false;
                 if let Err(e) = self.aplicar(c) {
-                    eprintln!("vigia: não consegui salvar: {e}");
+                    eprintln!("tacimon: não consegui salvar: {e}");
                 }
             }
             bandeja::Acao::Ocultar => {

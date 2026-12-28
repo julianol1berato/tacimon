@@ -6,6 +6,8 @@ As versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 ## [Não lançado]
 
 ### Alterado
+- O Vigia agora se chama Tacimon: mudam o comando, o pacote e as pastas. Na primeira execução, a configuração, o histórico
+  e o início automático do Vigia passam para o novo nome. O pacote novo substitui o antigo.
 - O PSI do processador só fica vermelho com o uso total em 80% ou mais. Abaixo disso, vai no máximo a laranja.
 
 ## [1.4.0] - 2026-12-25
@@ -46,7 +48,7 @@ As versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
 - Primeira versão.
 
-[Não lançado]: https://github.com/julianol1berato/vigia/compare/v1.4.0...main
+[Não lançado]: https://github.com/julianol1berato/tacimon/compare/v1.4.0...main
 [1.4.0]: https://github.com/julianol1berato/vigia/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/julianol1berato/vigia/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/julianol1berato/vigia/releases/tag/v1.2.0

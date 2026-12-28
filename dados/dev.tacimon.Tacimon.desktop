@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Vigia
+Name=Tacimon
 GenericName=Monitor do sistema
 GenericName[en]=System monitor
 Comment=Temperaturas, memória, disco e Docker num widget de tela
 Comment[en]=Temperatures, memory, disk and Docker in a desktop widget
-Exec=vigia
-Icon=dev.vigia.Vigia
+Exec=tacimon
+Icon=dev.tacimon.Tacimon
 Terminal=false
 Categories=System;Monitor;GTK;
 Keywords=temperatura;cpu;gpu;disco;docker;memória;monitor;
-StartupWMClass=vigia
+StartupWMClass=tacimon

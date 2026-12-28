@@ -67,7 +67,7 @@ pub fn iniciar(tx: async_channel::Sender<Msg>) -> Option<Alca> {
     {
         Ok(h) => Some(Alca { h, ultimo: estado }),
         Err(e) => {
-            eprintln!("vigia: sem ícone na bandeja: {e}");
+            eprintln!("tacimon: sem ícone na bandeja: {e}");
             None
         }
     }
@@ -82,10 +82,10 @@ impl Bandeja {
 
 impl ksni::Tray for Bandeja {
     fn id(&self) -> String {
-        "vigia".into()
+        "tacimon".into()
     }
     fn title(&self) -> String {
-        "Vigia".into()
+        "Tacimon".into()
     }
     fn category(&self) -> ksni::Category {
         ksni::Category::Hardware
@@ -103,7 +103,7 @@ impl ksni::Tray for Bandeja {
     }
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "Vigia".into(),
+            title: "Tacimon".into(),
             description: self.estado.resumo.clone(),
             ..Default::default()
         }

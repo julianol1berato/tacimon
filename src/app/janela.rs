@@ -10,7 +10,7 @@ impl App {
         let Some((x, id)) = &e.x else { return };
         let margem = c.margem * self.janela.scale_factor();
         if let Err(e) = x.posicionar(*id, &c.monitor, c.posicao, c.lado == "esquerda", margem) {
-            eprintln!("vigia: posição: {e}");
+            eprintln!("tacimon: posição: {e}");
         }
     }
 
@@ -64,10 +64,10 @@ impl App {
                 let mut c = self.cfg.borrow_mut();
                 (c.monitor, c.posicao) = (monitor, Some(pos));
                 if let Err(e) = c.salvar() {
-                    eprintln!("vigia: {e}");
+                    eprintln!("tacimon: {e}");
                 }
             }
-            Err(e) => eprintln!("vigia: posição: {e}"),
+            Err(e) => eprintln!("tacimon: posição: {e}"),
         }
         self.posicionar();
     }

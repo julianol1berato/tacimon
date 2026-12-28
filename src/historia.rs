@@ -43,12 +43,16 @@ pub fn agora() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-fn caminho() -> Option<PathBuf> {
+/// Pasta de estado do usuário.
+pub fn base() -> Option<PathBuf> {
     std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))
-        .map(|p| p.join("vigia/historico.tsv"))
+}
+
+fn caminho() -> Option<PathBuf> {
+    base().map(|p| p.join("tacimon/historico.tsv"))
 }
 
 impl Historia {
@@ -155,7 +159,7 @@ impl Historia {
             .collect();
         let novo = p.with_extension("novo");
         if let Err(e) = fs::write(&novo, t).and_then(|_| fs::rename(&novo, p)) {
-            eprintln!("vigia: histórico: {e}");
+            eprintln!("tacimon: histórico: {e}");
         }
     }
 
@@ -167,7 +171,7 @@ impl Historia {
             .and_then(|_| fs::OpenOptions::new().create(true).append(true).open(p))
             .and_then(|mut f| f.write_all(linha.as_bytes()));
         if let Err(e) = r {
-            eprintln!("vigia: histórico: {e}");
+            eprintln!("tacimon: histórico: {e}");
         }
     }
 

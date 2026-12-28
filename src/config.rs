@@ -1,6 +1,6 @@
-//! Configuração em ~/.config/vigia/config.toml. Criada com os padrões na primeira execução.
+//! Configuração em ~/.config/tacimon/config.toml. Criada com os padrões na primeira execução.
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -55,7 +55,7 @@ impl Config {
             None => "# posicao = [100, 50]".into(),
         };
         format!(
-            r#"# Vigia: reinicie o widget depois de alterar este arquivo à mão.
+            r#"# Tacimon: reinicie o widget depois de alterar este arquivo à mão.
 
 # Saída do xrandr (ex.: "DP-2"). Vazio = primeiro monitor que não é o principal.
 monitor = {}
@@ -124,11 +124,40 @@ fn base() -> Option<PathBuf> {
 }
 
 fn caminho() -> Option<PathBuf> {
-    base().map(|b| b.join("vigia/config.toml"))
+    base().map(|b| b.join("tacimon/config.toml"))
 }
 
 fn arquivo_inicio() -> Option<PathBuf> {
-    base().map(|b| b.join("autostart/vigia.desktop"))
+    base().map(|b| b.join("autostart/tacimon.desktop"))
+}
+
+/// Traz os dados de quem usava o app com o nome antigo, Vigia.
+/// `inicio` fica desligado nas simulações, para não apontar o início automático a um binário de teste.
+pub fn migrar(inicio: bool) {
+    for b in [base(), crate::historia::base()].into_iter().flatten() {
+        if let Err(e) = mover_pasta(&b) {
+            eprintln!("tacimon: não consegui migrar {}: {e}", b.display());
+        }
+    }
+    let Some(antigo) = base().map(|b| b.join("autostart/vigia.desktop")) else {
+        return;
+    };
+    if inicio && antigo.exists() {
+        let r = definir_inicio(true)
+            .and_then(|_| std::fs::remove_file(&antigo).map_err(|e| e.to_string()));
+        if let Err(e) = r {
+            eprintln!("tacimon: não consegui migrar o início automático: {e}");
+        }
+    }
+}
+
+/// Não toca em nada se a pasta nova já existe.
+fn mover_pasta(base: &Path) -> std::io::Result<()> {
+    let (antiga, nova) = (base.join("vigia"), base.join("tacimon"));
+    if antiga.is_dir() && !nova.exists() {
+        std::fs::rename(antiga, nova)?;
+    }
+    Ok(())
 }
 
 pub fn inicio_automatico() -> bool {
@@ -146,7 +175,7 @@ pub fn definir_inicio(ligar: bool) -> Result<(), String> {
             std::fs::write(
                 &p,
                 format!(
-                    "[Desktop Entry]\nType=Application\nName=Vigia\nIcon=dev.vigia.Vigia\nExec=\"{}\"\nTerminal=false\n",
+                    "[Desktop Entry]\nType=Application\nName=Tacimon\nIcon=dev.tacimon.Tacimon\nExec=\"{}\"\nTerminal=false\n",
                     exe.display()
                 ),
             )
@@ -163,13 +192,13 @@ pub fn carregar() -> Config {
     };
     match std::fs::read_to_string(&p) {
         Ok(t) => toml::from_str(&t).unwrap_or_else(|e| {
-            eprintln!("vigia: {} inválido, usando os padrões: {e}", p.display());
+            eprintln!("tacimon: {} inválido, usando os padrões: {e}", p.display());
             Config::default()
         }),
         Err(_) => {
             let c = Config::default();
             if let Err(e) = c.salvar() {
-                eprintln!("vigia: não consegui criar a configuração: {e}");
+                eprintln!("tacimon: não consegui criar a configuração: {e}");
             }
             c
         }
@@ -188,6 +217,23 @@ mod testes {
         c.gpu_laranja = 71.0;
         c.sempre_na_frente = true;
         assert_eq!(toml::from_str::<Config>(&c.texto()).unwrap(), c);
+    }
+    #[test]
+    fn migra_a_pasta_do_vigia_sem_sobrescrever() {
+        let b = std::env::temp_dir().join(format!("tacimon-migrar-{}", std::process::id()));
+        let (antigo, novo) = (b.join("vigia/config.toml"), b.join("tacimon/config.toml"));
+        std::fs::create_dir_all(b.join("vigia")).unwrap();
+        std::fs::write(&antigo, "margem = 7").unwrap();
+        mover_pasta(&b).unwrap();
+        assert_eq!(std::fs::read_to_string(&novo).unwrap(), "margem = 7");
+        assert!(!antigo.exists());
+
+        std::fs::create_dir_all(b.join("vigia")).unwrap();
+        std::fs::write(&antigo, "margem = 9").unwrap();
+        mover_pasta(&b).unwrap();
+        assert_eq!(std::fs::read_to_string(&novo).unwrap(), "margem = 7");
+        assert!(antigo.exists());
+        std::fs::remove_dir_all(b).unwrap();
     }
     #[test]
     fn campos_ausentes_usam_o_padrao() {

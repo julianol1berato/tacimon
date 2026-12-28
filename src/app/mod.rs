@@ -118,7 +118,7 @@ impl App {
     ) -> Rc<Self> {
         let janela = gtk::ApplicationWindow::builder()
             .application(app)
-            .title("Vigia")
+            .title("Tacimon")
             .decorated(false)
             .resizable(false)
             .focus_on_click(false)
@@ -140,7 +140,7 @@ impl App {
             }
         });
         let nome = rotulo("nome", 0.0);
-        nome.set_text("Vigia");
+        nome.set_text("Tacimon");
         let mover = caixa(
             Orientation::Horizontal,
             8,
@@ -513,7 +513,7 @@ impl App {
                     Ok(x) => {
                         let id = xs.xid() as u32;
                         if let Err(e) = x.fixar(id).and_then(|_| x.camada(id, false)) {
-                            eprintln!("vigia: X11: {e}");
+                            eprintln!("tacimon: X11: {e}");
                         }
                         {
                             let mut e = s.e.borrow_mut();
@@ -523,7 +523,7 @@ impl App {
                         s.posicionar();
                         s.atualizar_alerta();
                     }
-                    Err(e) => eprintln!("vigia: X11: {e}"),
+                    Err(e) => eprintln!("tacimon: X11: {e}"),
                 }
             });
         });

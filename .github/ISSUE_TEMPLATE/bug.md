@@ -4,7 +4,7 @@ about: Algo quebrou ou mostra um valor errado
 labels: bug
 ---
 
-**Versão** (`vigia --version`):
+**Versão** (`tacimon --version`):
 
 **O que aconteceu**
 
@@ -18,4 +18,4 @@ labels: bug
 - CPU e placa de vídeo:
 - Docker (versão, se for o caso):
 
-**Saída no terminal** (`vigia`, sem dados pessoais):
+**Saída no terminal** (`tacimon`, sem dados pessoais):

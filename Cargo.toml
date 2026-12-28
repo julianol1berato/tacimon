@@ -1,10 +1,10 @@
 [package]
-name = "vigia"
+name = "tacimon"
 version = "1.4.0"
 edition = "2024"
 license = "MIT"
 description = "Temperatures, memory, disk and Docker in a desktop widget for Linux/X11"
-repository = "https://github.com/julianol1berato/vigia"
+repository = "https://github.com/julianol1berato/tacimon"
 
 [dependencies]
 async-channel = "2.5.0"
