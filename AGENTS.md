@@ -78,4 +78,4 @@ Regras de PR, antes de enviar:
 - Comentário explica o porquê, não o quê.
 - Sem código morto, função pela metade ou abstração para o futuro.
 - Mudança visível entra no `CHANGELOG.md`, em "Não lançado". Não edite versões já lançadas.
-- Commits curtos, em português. Coloque a IA como coautora com `Co-Authored-By`.
+- Commits curtos, em português. Não coloque a IA como coautora.

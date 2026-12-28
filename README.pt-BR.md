@@ -96,7 +96,7 @@ docker build -t tacimon-build - < Dockerfile.build   # uma vez
 Os PRs são pequenos, saem da `main` e sempre dizem se usaram IA e por quê. Leia antes o
 [CONTRIBUTING.md](CONTRIBUTING.md). Se você usa um agente de código, ele deve seguir o [AGENTS.md](AGENTS.md).
 
-O próprio Tacimon é escrito com o [Claude Code](https://claude.com/claude-code), com direção e revisão de uma pessoa.
+O próprio Tacimon é escrito com ajuda de IA, com direção e revisão de uma pessoa.
 
 ## Licença
 
